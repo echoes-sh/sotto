@@ -69,7 +69,14 @@ import valley from '../assets/valley.webp';
     display: grid;
     place-items: center;
     border-radius: var(--pill);
+    animation: show .28s var(--ease), capsule-float 3s ease-in-out .28s infinite;
     box-shadow: -.45cqw 0 .45cqw #ff803f, -1.3cqw 0 4cqw #ff803fc9, 0 .6cqw 1.5cqw #37163d55;
+  }
+  @keyframes capsule-float {
+    50% {
+      transform: translateY(-5px);
+      box-shadow: -.45cqw 0 .45cqw #ff803f, -1.7cqw .35cqw 5.6cqw #ff803ff0, 0 1.7cqw 2.6cqw #37163d55;
+    }
   }
   .encoche { width: 100%; aspect-ratio: 240 / 135; top: 1.5%; }
   .encoche :global(.display-frame) { width: 100%; }
