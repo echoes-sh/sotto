@@ -277,6 +277,7 @@ button.style-label:active:not(:disabled) {
   pointer-events: none;
 }
 button.hud {
+  --capsule-x: -50%;
   position: absolute;
   z-index: 1;
   background: #030304;
@@ -295,9 +296,20 @@ button.hud {
   top: 46%;
   border-radius: var(--pill);
   box-shadow:
-    -0.65cqw 0 0.45cqw #ff2c34,
-    -1.6cqw 0 5cqw #ff325dc9,
+    -0.65cqw 0 0.45cqw #ff803f,
+    -1.6cqw 0 5cqw #ff803fc9,
     0 0.6cqw 1.5cqw #37163d55;
+  --raised-shadow:
+    -0.65cqw 0 0.45cqw #ff803f,
+    -2cqw 0.4cqw 7cqw #ff803ff0,
+    0 2cqw 3cqw #37163d55;
+  animation: capsule-float 3s ease-in-out infinite;
+}
+@keyframes capsule-float {
+  50% {
+    translate: var(--capsule-x, 0%) -5px;
+    box-shadow: var(--raised-shadow);
+  }
 }
 /* Match the frame's 126 × 17 control area. Keep the optical center clear. */
 .encoche button.hud {

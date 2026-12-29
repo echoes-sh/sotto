@@ -34,8 +34,11 @@ pub enum Stage {
     Hidden,
 }
 
+// Leave transparent space for the capsule's 5px lift and expanded glow.
+const CAPSULE_SIZE: NSSize = NSSize::new(160., 96.);
+
 fn new(mtm: MainThreadMarker) -> Panel {
-    let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(144., 64.));
+    let frame = NSRect::new(NSPoint::new(0., 0.), CAPSULE_SIZE);
     let window = NSPanel::initWithContentRect_styleMask_backing_defer(
         NSPanel::alloc(mtm),
         frame,
@@ -114,14 +117,14 @@ fn placement(screen: &NSScreen, encoche: bool) -> (NSRect, bool) {
             );
         }
     }
-    let bottom = screen.visibleFrame().origin.y + 16.;
+    let bottom = screen.visibleFrame().origin.y;
     (
         NSRect::new(
             NSPoint::new(
-                (frame.origin.x + (frame.size.width - 144.) / 2.).round(),
+                (frame.origin.x + (frame.size.width - CAPSULE_SIZE.width) / 2.).round(),
                 bottom,
             ),
-            NSSize::new(144., 64.),
+            CAPSULE_SIZE,
         ),
         false,
     )
