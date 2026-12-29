@@ -277,6 +277,7 @@ button.style-label:active:not(:disabled) {
   pointer-events: none;
 }
 button.hud {
+  --capsule-x: -50%;
   position: absolute;
   z-index: 1;
   background: #030304;
@@ -306,7 +307,7 @@ button.hud {
 }
 @keyframes capsule-float {
   50% {
-    transform: translateY(-5px);
+    translate: var(--capsule-x, 0%) -5px;
     box-shadow: var(--raised-shadow);
   }
 }
