@@ -19,7 +19,11 @@ Prefer to hold the key while you talk? Switch from **Toggle** to **Push-to-Talk*
   <img src="docs/screenshots/history.png" alt="Sotto’s History view with sample dictations and controls to copy, replay or re-transcribe each one" width="100%">
 </p>
 
-## Install the local release
+## Install Sotto
+
+[Download Sotto v0.0.1 for Apple silicon](https://github.com/echoes-sh/sotto/releases/download/v0.0.1/Sotto_0.0.1_aarch64.dmg) · [Release notes and checksum](https://github.com/echoes-sh/sotto/releases/tag/v0.0.1)
+
+This build is ad hoc signed and has not been notarized by Apple. macOS may block it on first launch.
 
 Open the DMG and drag **Sotto** into **Applications**. Launch it from there, grant Microphone and Accessibility access, then check **Models**. Existing local models stay in place and the installer contains no model weights. Quit any other dictation utility using the same shortcut before testing.
 
