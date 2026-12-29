@@ -29,6 +29,8 @@ Open the DMG and drag **Sotto** into **Applications**. Launch it from there, gra
 
 **Settings → Launch at login** starts Sotto in the menu bar with the main window hidden. Enable it after moving the app to its permanent location. To restore the previous clipboard after pasting, turn off **Keep transcript on clipboard**. If the destination app changes, Sotto skips the paste. In restore mode the clipboard stays untouched and the transcript is available in History.
 
+**App updates** require one manual upgrade from v0.0.1 to the first updater-enabled release. Those builds contact GitHub at launch and every six hours to check for a newer stable version. No audio or transcripts are sent. When an update appears in the menu bar, open Sotto and choose **Install and restart** in the sidebar.
+
 ## What stays on your Mac?
 
 The built-in engines transcribe speech on your Mac. Once you have a model, you can dictate offline.
@@ -102,6 +104,8 @@ cd src-tauri
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
+
+For GitHub Releases, follow the [signed update build instructions](docs/updates.md). Plain local builds skip update checks.
 
 The development build and the packaged app may need separate macOS permissions. To reproduce the ad hoc local build, use `CI=true APPLE_SIGNING_IDENTITY=- cargo tauri build --ci`. The app and disk image are in `src-tauri/target/release/bundle/`. Distribution to other Macs requires separate signing and notarization for a normal Gatekeeper installation.
 

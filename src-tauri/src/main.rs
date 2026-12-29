@@ -9,6 +9,7 @@ mod paste;
 mod permissions;
 mod runtime;
 mod store;
+mod updates;
 mod worker;
 use store::Store;
 use tauri::{AppHandle, Manager, WindowEvent};
@@ -50,8 +51,12 @@ fn main() {
                 .arg("--background")
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default())
         .invoke_handler(tauri::generate_handler![
             login,
+            updates::available_update,
+            updates::install_update,
             store::snapshot,
             store::save_settings,
             store::replace_word,
@@ -91,6 +96,7 @@ fn main() {
             app.manage(menu::Available(std::sync::Mutex::new(catalog.models)));
             menu::install(app.handle())?;
             runtime::start(app.handle(), &s);
+            updates::start(app.handle());
             panel::prepare(objc2::MainThreadMarker::new().unwrap());
             if !std::env::args().any(|a| a == "--background") {
                 open_main(app.handle())?;

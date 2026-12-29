@@ -268,6 +268,15 @@ async function replay(id: number) {
   source.connect(context.destination);
   source.start();
 }
+const update = document.querySelector<HTMLElement>('#update')!;
+const installButton = update.querySelector('button')!;
+async function refreshUpdate() {
+  const version = await invoke<string | null>('available_update');
+  update.hidden = !version;
+  update.querySelector('span')!.textContent = version ? `Sotto ${version} available` : '';
+  installButton.dataset.version = version ?? '';
+}
+
 async function click(b: HTMLButtonElement) {
   const { action, page, permission, group, value } = b.dataset;
   if (capturing && action !== 'record') await recorder(false);
@@ -282,6 +291,21 @@ async function click(b: HTMLButtonElement) {
   if (group && value) return save({ [group]: value });
   const index = Number(b.closest<HTMLElement>('[data-index]')?.dataset.index);
   switch (action) {
+    case 'install-update':
+      if (recording || progress) {
+        notify('Finish recording or downloading models before updating.');
+        return;
+      }
+      b.disabled = true;
+      b.textContent = 'Updating…';
+      try {
+        await invoke('install_update', { version: b.dataset.version });
+      } finally {
+        b.disabled = false;
+        b.textContent = 'Install and restart';
+        void refreshUpdate().catch(notify);
+      }
+      break;
     case 'dictate':
       return invoke('dictate', { cancel: false });
     case 'model':
@@ -368,6 +392,8 @@ pane.addEventListener('submit', (e) => {
   void invoke('replace_word', values).then(refresh).catch(notify);
 });
 async function start() {
+  await listen('update-changed', () => void refreshUpdate().catch(notify));
+  void refreshUpdate().catch(notify);
   await listen('history-changed', () => {
     void invoke<Snapshot>('snapshot')
       .then((next) => {
