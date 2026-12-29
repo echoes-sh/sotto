@@ -1,10 +1,11 @@
 ---
 import Brand from './Brand.astro';
 import Download from './Download.astro';
-import twilight from '../assets/twilight.webp';
+import station from '../assets/station.webp';
+import { repository, releaseNotes } from '../release';
 ---
 <footer>
-  <img src={twilight.src} width={twilight.width} height={twilight.height} alt="" loading="lazy" />
+  <img src={station.src} width={station.width} height={station.height} alt="" loading="lazy" />
   <div class="inner">
     <div class="about">
       <Brand />
@@ -15,16 +16,18 @@ import twilight from '../assets/twilight.webp';
       <a href="#how-it-works">How it works</a>
       <a href="#features">Features</a>
       <a href="#privacy">Privacy</a>
+      <a href={repository}>GitHub</a>
     </nav>
     <nav aria-label="Help">
       <h3>Help</h3>
       <a href="#setup">Installation</a>
       <a href="#faq">FAQ</a>
+      <a href={releaseNotes}>Release notes</a>
     </nav>
-    <div class="action"><Download light /></div>
+    <div class="action"><Download /></div>
   </div>
   <div class="bottom">
-    <span>© {new Date().getFullYear()} Sotto</span>
+    <span>© {new Date().getFullYear()} <a href="https://echoes.sh">Echoes</a></span>
     <a href="#top">
       Back to top
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
@@ -35,64 +38,58 @@ import twilight from '../assets/twilight.webp';
 <style>
   footer {
     position: relative;
+    overflow: hidden;
     isolation: isolate;
-    color: #fffdfa;
-    background: #031232;
-    min-height: max(34rem, 42vw);
+    min-height: max(34rem, 55vw);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 15rem;
-    padding: clamp(3rem, 5vw, 6rem) 0 1.5rem;
+    gap: 16rem;
+    padding: clamp(3rem, 4vw, 6rem) 0 1.65rem;
+    border-top: 1px solid var(--border);
   }
-  img, footer::after {
+  img {
     position: absolute;
     inset: auto 0 0;
-    z-index: -2;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 64% bottom;
-  }
-  footer::after {
-    content: '';
     z-index: -1;
-    background: linear-gradient(#020a2230, #020a221a 31%, transparent 48% 76%, #021335bd);
+    width: 100%;
+    height: auto;
+    min-width: 57rem;
+    left: 50%;
+    transform: translateX(-50%);
+    mask-image: linear-gradient(transparent, black 24%);
   }
-  .inner, .bottom { width: min(86%, 75rem); margin-inline: auto; }
-  .inner { display: grid; grid-template-columns: 2.3fr 1fr 1fr auto; gap: 2.5rem; }
+  .inner, .bottom { width: var(--content); margin-inline: auto; }
+  .inner { display: grid; grid-template-columns: 2.1fr 1fr 1fr auto; gap: 2.5rem; }
   .about p, nav a {
-    color: #d7ddf1;
-    font-size: 1rem;
-    font-weight: 400;
-    letter-spacing: -.02em;
+    color: color-mix(in srgb, var(--text) 35%, var(--muted));
+    font-size: .99rem;
+    letter-spacing: -.015em;
   }
   .about p { margin-top: .75rem; }
-  h3 { margin-bottom: .65rem; font-size: 1.05rem; font-weight: 550; letter-spacing: -.025em; }
+  h3 { margin-bottom: .65rem; font-size: 1rem; font-weight: 550; letter-spacing: -.013em; }
   nav a { display: block; width: fit-content; padding-block: .32rem; }
-  nav a:hover, .bottom a:hover { color: white; text-decoration: underline; text-underline-offset: .24rem; }
+  nav a:hover, .bottom a:hover { color: var(--text); text-decoration: underline; text-underline-offset: .24rem; }
   .bottom {
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-size: .9rem;
-    color: #f0f3ff;
-    border-top: 1px solid #ffffff3b;
+    color: var(--muted);
+    border-top: 1px solid var(--edge);
     padding-top: 1.1rem;
   }
-  .bottom a { display: inline-flex; gap: .45rem; align-items: center; padding: .5rem 0; }
+  .bottom > a { display: inline-flex; gap: .45rem; align-items: center; padding: .5rem 0; }
   @media (max-width: 970px) {
     .inner { grid-template-columns: 1.5fr 1fr 1fr; gap: 1rem; }
     .action { grid-area: 2 / 1; margin-top: -3rem; }
-    img { height: min(100%, 38rem); mask-image: linear-gradient(transparent, black 17%); }
   }
   @media (max-width: 760px) {
-    footer { gap: 13.5rem; }
+    footer { gap: 13.5rem; padding-bottom: 1rem; }
     .inner { grid-template-columns: 1fr 1fr; gap: 2rem; }
     .about { grid-column: 1 / -1; }
     .action { grid-area: 2 / 1 / auto / -1; margin: -.6rem 0 .45rem; }
     nav a { padding-block: .5rem; }
-    img { height: 28rem; object-position: 70% bottom; }
-    footer::after { background: linear-gradient(transparent 25%, #031232a1 52%, transparent 69% 81%, #031232d6); }
+    img { min-width: 46rem; left: 48%; }
   }
 </style>

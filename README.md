@@ -60,7 +60,9 @@ bun run dev:marketing
 
 `bun run check:marketing` checks the Astro and TypeScript files. `bun run build:marketing` writes the static site to `marketing/dist`. Run `bun run preview:marketing` to serve that build.
 
-Set `PUBLIC_DOWNLOAD_URL` to the signed, notarized Mac release URL before building for public distribution. Without it, Astro looks for a version-matched Apple silicon DMG in `release/`, then in `src-tauri/target/release/bundle/dmg/`. It includes that installer in the static build for local testing. If neither exists, the buttons open the setup instructions.
+Cloudflare Pages builds [sotto.echoes.sh](https://sotto.echoes.sh) from the `main` branch of `echoes-sh/sotto`. Run `bun run build:marketing` from the repository root and publish `marketing/dist` so Astro can read the shared design system, brand assets and Mac app metadata.
+
+Download links use the published GitHub release pinned in [marketing/src/release.ts](marketing/src/release.ts). To use a signed and notarized installer, set `PUBLIC_DOWNLOAD_URL` to its URL before building. Local disk images are never bundled into the site.
 
 ## Run it
 

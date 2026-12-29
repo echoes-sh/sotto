@@ -1,0 +1,5 @@
+---
+import { ui } from '../ui';
+interface Props { name: 'history' | 'keys' | 'dictionary' | 'check' | 'copy' }
+---
+<Fragment set:html={ui.icon(Astro.props.name)} />

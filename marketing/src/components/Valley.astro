@@ -1,0 +1,88 @@
+---
+import pines from '../assets/pines.webp';
+import valley from '../assets/valley.webp';
+
+const birds = [
+  [980, 300, .88], [1010, 314, .54], [948, 310, .54], [913, 334, .4], [962, 339, .43],
+];
+---
+<div class="landscape" aria-hidden="true">
+  <img src={valley.src} alt="" width={valley.width} height={valley.height} fetchpriority="high" />
+  <svg viewBox="0 0 1600 960" fill="none">
+    <defs>
+      <radialGradient id="warmth">
+        <stop stop-color="#ffb24c" stop-opacity=".85" />
+        <stop offset="1" stop-color="#ff803f" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="headlight">
+        <stop stop-color="#ffca70" stop-opacity=".58" />
+        <stop offset="1" stop-color="#ffb965" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <g class="birds" fill="#362023">
+      {birds.map(([x, y, scale], i) => (
+        <g transform={`translate(${x} ${y}) scale(${scale}) rotate(${i % 2 ? 10 : -14})`}>
+          <path style={`animation-delay:-${.42*i}s`} d="M-15 -6Q-6 -5 0 0Q5 -7 15 -8Q5 -5 1 4L-1 4Q-4 -1 -15 -6" />
+        </g>
+      ))}
+    </g>
+    <g class="train" fill="#231a20">
+      {[0, 1, 2, 3].map(i => (
+        <g transform={`translate(${968 + 64 * i},614)`}>
+          <path d="M0 16V4Q0 0 4 0H57Q61 0 61 4V16H64V18H0Z" />
+          <path d="M2 2H59" stroke="#ad5133" stroke-width="1.5" />
+          <rect y="11.5" width="61" height="2" fill="#be4420" />
+          {[0, 1, 2, 3, 4, 5, 6, 7].map(j =>
+            <rect x={4 + j * 7} y="5" width="4.6" height="5" rx=".7" fill={j === (i+1)*2 ? '#ad5b2f' : '#ffc669'}/>
+          )}
+          <ellipse cx="30" cy="8" rx="33" ry="15" fill="url(#warmth)" opacity=".52" />
+          <circle cx="7" cy="17" r="3" /><circle cx="54" cy="17" r="3" />
+        </g>
+      ))}
+      <g transform="translate(1224 614)">
+        <path d="M0 16V3Q0 0 4 0H25Q36 0 48 11L50 16V18H0Z"/>
+        <path fill="#f37135" d="M2 3H28Q34 3 48 12L49 14H2Z"/>
+        <path d="M28 4H36L43 10H32Z"/><rect x="7" y="5" width="7" height="5" rx="1" fill="#ffd787"/>
+        <circle cx="7" cy="17" r="3" /><circle cx="40" cy="17" r="3" />
+        <path d="M49 13L122 6V22Z" fill="url(#headlight)"/>
+        <circle cx="49" cy="13" r="15" fill="url(#warmth)"/>
+        <circle cx="49" cy="13" r="1.85" fill="#fff3ba"/>
+      </g>
+    </g>
+  </svg>
+  <img src={pines.src} alt="" width={pines.width} height={pines.height} />
+</div>
+<style>
+  .landscape {
+    position: absolute;
+    z-index: -1;
+    width: clamp(136cqh, 100%, 203cqh);
+    aspect-ratio: 5 / 3;
+    left: 74%;
+    top: 50%;
+    transform: translate(-74%, -50%);
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, black 12% 92%, transparent);
+  }
+  img, svg { position: absolute; width: 100%; height: 100%; }
+  .train { animation: crossing 29s linear -13.6s infinite; }
+  .birds { animation: flight 28s ease-in-out infinite alternate; }
+  .birds path { animation: glide 3.8s ease-in-out infinite; }
+  @keyframes crossing { from { transform: translateX(-478px); } to { transform: translateX(473px); } }
+  @keyframes flight { to { transform: translate(95px, -38px); } }
+  @keyframes glide { 64% { transform: scaleY(1); } 75%, 92% { transform: scaleY(-.46); } 83% { transform: scaleY(.95); } }
+  @container (aspect-ratio > 2.03) {
+    .landscape { mask-image: linear-gradient(90deg, transparent, black 5% 94%, transparent); }
+  }
+  @media (max-width: 970px) and (min-width: 761px) {
+    .landscape { left: 79%; width: 128%; top: 56%; }
+  }
+  @media (max-width: 760px) {
+    .landscape {
+      left: 50%;
+      width: max(160%, 52rem);
+      transform: translate(-68%, -56%);
+      mask-image: linear-gradient(transparent 20%, #0004 27%, black 38% 90%, transparent);
+    }
+  }
+</style>

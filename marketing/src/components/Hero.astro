@@ -1,128 +1,109 @@
 ---
 import Header from './Header.astro';
 import Download from './Download.astro';
-import Apps from './Apps.astro';
+import Valley from './Valley.astro';
 import Demo from './Demo.astro';
+import { minimumOS } from '../release';
 ---
 <section class="hero" aria-labelledby="headline" id="top">
   <Header />
-  <div class="field" aria-hidden="true">
-    <canvas></canvas>
+  <div class="scene">
+    <Valley />
   </div>
   <div class="copy">
-    <p class="badge">
-      <span class="voice" aria-hidden="true">
-        {[5, 11, 18, 8, 15, 11, 5].map((n, i) => <i style={`height:${n}px; animation-delay:${-.24 * i}s`}></i>)}
-      </span>
-      Offline dictation for Mac
-    </p>
-    <h1 id="headline">You speak. <em>Sotto types.</em></h1>
-    <p class="intro">Turn your voice into text in any app.<br />Everything runs locally on your Mac.</p>
+    <h1 id="headline">Write with<br />your voice.<span aria-hidden="true"></span></h1>
+    <p class="intro">Press a key to dictate in any app. Sotto turns speech into text right on your Mac, even offline.</p>
     <div class="buttons">
-      <Download light />
-      <a class="button" href="#how-it-works">How it works
-        <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 2v12m-5-5 5 5 5-5"/>
-        </svg>
-      </a>
+      <Download />
+      <p>macOS {minimumOS}+<span> · </span>Apple silicon</p>
     </div>
-    <Demo />
   </div>
-  <Apps />
+  <Demo />
 </section>
+
 <style>
   .hero {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    background: #07080b;
-    min-height: clamp(45rem, 100svh, 68rem);
+    min-height: clamp(46rem, max(100svh, 50vw), 68rem);
     display: flex;
     flex-direction: column;
-    text-align: center;
   }
-  .field {
+  .scene {
     position: absolute;
-    inset: auto 0 0;
-    height: 77%;
+    inset: 0;
+    container-type: size;
     z-index: -1;
-    background:
-      radial-gradient(ellipse 35% 64% at -6% 93%, #15e3ff 8%, #008bff 42%, transparent 85%),
-      radial-gradient(ellipse 35% 64% at 106% 93%, #15e3ff 8%, #008bff 42%, transparent 85%),
-      radial-gradient(ellipse 42% 72% at -5% 82%, #168efe 0%, #0945f3 26%, #0727bc66 61%, transparent 93%),
-      radial-gradient(ellipse 42% 73% at 105% 82%, #168efe 0%, #0945f3 26%, #0727bc66 61%, transparent 93%),
-      radial-gradient(ellipse 80% 75% at 50% 110%, #153aff, #071f98 49%, #050c244d 83%, transparent);
   }
-  canvas { width: 100%; height: 100%; }
   .copy {
     margin: auto;
-    width: min(94%, 85rem);
-    padding-block: clamp(2rem, 13svh - 3.75rem, 4.7rem) clamp(2.5rem, 21svh - 6.8rem, 6.5rem);
+    width: var(--content);
+    padding-block: 3rem 5.2rem;
   }
-  .copy > * { animation: rise .75s var(--ease) backwards; }
-  .copy > :global(figure) { animation-delay: 265ms; }
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: .55rem;
-    color: #e3e5ea;
-    font-weight: 450;
-    letter-spacing: -.019em;
-    font-size: .865rem;
-    background: #ffffff0f;
-    padding: .38rem .8rem;
-    border-radius: .6rem;
-    border: 1px solid #ffffff1f;
+  h1 {
+    font-size: clamp(4.5rem, min(7.4vw, 12.35svh), 7.3rem);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: -.043em;
+    word-spacing: .036em;
+    margin-left: -.045em;
   }
-  .voice { display: flex; align-items: center; gap: 2px; }
-  .voice i {
-    width: 2px;
-    background: #94beff;
-    border-radius: 1rem;
-    animation: sound 1.32s ease-in-out infinite;
+  h1 span {
+    display: inline-block;
+    height: .86em;
+    width: .044em;
+    border-radius: 2px;
+    vertical-align: -.09em;
+    margin-left: .095em;
+    background: var(--primary);
+    animation: blink 1.65s 1.8s infinite;
   }
-  .copy h1 {
-    margin: clamp(1.3rem, 3.1svh, 2rem) auto 0;
-    font: 400 clamp(4.5rem, min(8.15vw, 11.6svh), 8.6rem)/1.04 var(--serif);
-    letter-spacing: -.025em;
-    word-spacing: .018em;
-    animation-delay: 80ms;
+  .intro {
+    margin-top: clamp(1.35rem, 3.2svh, 2rem);
+    max-width: 22em;
+    font-size: clamp(1.1rem, 1.46vw, 1.33rem);
+    color: color-mix(in srgb, var(--text) 42%, var(--muted));
+    line-height: 1.46;
+    letter-spacing: -.021em;
+    text-wrap: pretty;
   }
-  h1 em { color: #d3e2ff; }
-  .copy .intro {
-    margin: clamp(1.25rem, 2.8svh, 1.9rem) auto 0;
-    max-width: 23em;
-    font-size: clamp(1.1rem, 1.48vw, 1.34rem);
-    color: #b6b9c3;
-    text-wrap: balance;
-    line-height: 1.5;
-    letter-spacing: -.025em;
-    animation-delay: 150ms;
-  }
-  .copy .buttons {
+  .buttons {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    margin: clamp(1.6rem, 3.7svh, 2.65rem) 0 clamp(2rem, 10svh - 2.45rem, 4.25rem);
-    gap: .75rem;
-    animation-delay: 210ms;
+    align-items: center;
+    margin-top: clamp(1.8rem, 4.6svh, 2.75rem);
+    gap: 1.3rem;
   }
-  @keyframes sound { 50% { transform: scaleY(.48); } }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  .buttons p {
+    color: var(--muted);
+    font-size: .865rem;
+    letter-spacing: -.008em;
+  }
+  .buttons span { margin-inline: .12em; }
+  .copy > * { animation: appear .7s var(--ease) backwards; }
+  .copy .intro { animation-delay: .08s; }
+  .copy .buttons { animation-delay: .16s; }
+  @keyframes blink { 0%, 46%, 100% { opacity: 1; } 55%, 88% { opacity: .16; } }
+  @keyframes appear { from { opacity: 0; transform: translateY(9px); } }
+  @media (min-width: 761px) and (max-width: 970px) {
+    h1 { font-size: 7.8vw; }
+    .intro { max-width: 18em; }
+    .buttons { flex-direction: column; align-items: start; gap: .85rem; }
+  }
   @media (max-width: 760px) {
-    .hero { min-height: clamp(43rem, 100svh, 61rem); }
-    .copy { padding-block: 1.9rem 3.25rem; }
-    .copy h1 { font-size: clamp(4rem, 17.6vw, 5.75rem); line-height: .96; }
-    h1 em { display: block; }
-    .badge { font-size: .82rem; }
-    .copy .buttons { gap: .6rem; margin-bottom: 2.25rem; }
-    .copy .intro { font-size: 1.06rem; max-width: 21rem; padding: 0 .65rem; }
-    .field { height: 62%; }
+    .hero { min-height: min(100svh, 66rem); }
+    .copy { margin-block: 0; padding-block: clamp(1.35rem, 3.9svh, 2.7rem) 0; }
+    .scene { position: relative; order: 1; flex: 1 0 auto; min-height: max(17rem, 54vw); }
+    .hero :global(figure) { order: 2; }
+    h1 { font-size: clamp(3.2rem, 15vw, 5.5rem); }
+    .intro { font-size: 1.04rem; max-width: 21em; margin-top: 1.1rem; }
+    .buttons { gap: .75rem; margin-top: 1.35rem; }
+    .buttons p { font-size: .79rem; }
+    .buttons span { display: block; font-size: 0; }
   }
-  @media (max-width: 400px) {
-    .copy .buttons :global(.button) { padding-inline: .85rem; gap: .45rem; font-size: .92rem; }
-  }
-  @media (max-width: 355px) {
-    .copy .buttons :global(.button) { padding-inline: .6rem; font-size: .83rem; gap: .32rem; }
+  @media (max-width: 367px) {
+    .buttons { flex-direction: column; align-items: start; }
+    .buttons span { display: inline; font-size: inherit; }
   }
 </style>

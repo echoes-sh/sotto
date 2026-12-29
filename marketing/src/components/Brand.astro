@@ -9,18 +9,18 @@ import bird from '@sotto/brand/bird.svg?url';
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: .26em;
-    font: 400 2.1rem var(--serif);
-    line-height: 1;
-    letter-spacing: -.035em;
+    gap: 10px;
+    font-size: 1.55rem;
+    font-weight: 660;
+    letter-spacing: -.037em;
     width: fit-content;
   }
   .brand span {
     display: inline-block;
-    background: var(--orange);
+    background: var(--primary);
     mask: var(--bird) center / contain no-repeat;
-    width: .89em;
-    height: .89em;
+    width: 31px;
+    height: 31px;
     transition: transform .36s var(--ease);
   }
   .brand:hover span { transform: translateY(-2px) rotate(-9deg); }

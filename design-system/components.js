@@ -169,6 +169,9 @@ function shortcutLabel(e) {
 // Also expose the classic-script components to the Vite entry point.
 // The standalone design system still works from file://.
 const sharedUI = {
+  displayFrame,
+  notchMark,
+  wave,
   icon,
   iconButton,
   segments,
