@@ -101,17 +101,19 @@ fn placement(screen: &NSScreen, encoche: bool) -> (NSRect, bool) {
         let left = screen.auxiliaryTopLeftArea().size.width;
         let right = screen.auxiliaryTopRightArea().size.width;
         let cutout = frame.size.width - left - right;
-        // The system microphone indicator sits immediately to the right of
-        // the camera. Keep both wings within the gap before that control.
-        let wing = 21.;
-        if left > wing && right > wing && cutout > 0. {
+        // Extend below the camera, keeping the menu bar controls clear.
+        // Match the status row and transparent shadow padding in hud.html.
+        let row = 34.;
+        let glow = 18.;
+        let height = top + row + glow;
+        if left > glow && right > glow && cutout > 0. {
             return (
                 NSRect::new(
                     NSPoint::new(
-                        frame.origin.x + left - wing,
-                        frame.origin.y + frame.size.height - top,
+                        frame.origin.x + left - glow,
+                        frame.origin.y + frame.size.height - height,
                     ),
-                    NSSize::new(cutout + 2. * wing, top),
+                    NSSize::new(cutout + 2. * glow, height),
                 ),
                 true,
             );
