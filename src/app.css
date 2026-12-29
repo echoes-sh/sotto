@@ -154,3 +154,19 @@ body .window {
   padding-inline: 8px;
   color: var(--accent);
 }
+#update {
+  position: absolute;
+  bottom: 14px;
+  left: 10px;
+  width: 170px;
+  padding: 12px 10px 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#update button {
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 13px;
+}

@@ -23,6 +23,7 @@ pub enum Action {
     Warm,
     Retry(i64),
     Finished(Result<(), String>),
+    InstallWhenIdle(Box<dyn FnOnce(bool) + Send>),
 }
 struct Control(Sender<Action>);
 pub fn send(app: &AppHandle, action: Action) -> Result<(), String> {
@@ -190,6 +191,10 @@ impl Session {
     }
     fn handle(&mut self, app: &AppHandle, action: Action) -> Result<(), String> {
         match action {
+            // Serialize bundle replacement with shortcuts and queued transcriptions.
+            Action::InstallWhenIdle(install) => {
+                install(self.capture.is_none() && self.pending == 0)
+            }
             Action::Warm => {
                 let _ = self.jobs.try_send(Job::Warm);
             }
