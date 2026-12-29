@@ -311,21 +311,18 @@ button.hud {
     box-shadow: var(--raised-shadow);
   }
 }
-/* Match the frame's 126 × 17 control area. Keep the optical center clear. */
+/* Extend the meter below the camera in the style picker. */
 .encoche button.hud {
-  top: calc(60 / 135 * 100%);
-  height: calc(17 / 135 * 100%);
+  top: calc(70 / 135 * 100%);
+  height: calc(25 / 135 * 100%);
   width: calc(126 / 240 * 100%);
-  background: transparent;
+  background: #000;
+  box-shadow: 0 .5cqw 1cqw #ff803f, -1cqw 1.5cqw 5cqw #ff803faa;
   border-radius: 0 0 2.5cqw 2.5cqw;
-  justify-content: space-between;
-  padding-inline: 2.5cqw;
+  justify-content: center;
+  padding-top: 3cqw;
   transform: none;
   filter: none;
-}
-.notch-mark {
-  width: 4.7cqw;
-  height: 4.7cqw;
 }
 .hud-status {
   display: grid;
@@ -335,7 +332,7 @@ button.hud {
   grid-template: 100% / 100%;
 }
 .encoche .hud-status {
-  width: 10.8cqw;
+  width: 25cqw;
 }
 .encoche button.hud:active:not(:disabled) {
   transform: none;
@@ -357,8 +354,8 @@ button.hud {
 }
 .encoche .wave {
   width: 100%;
-  height: 43%;
-  gap: 4.8%;
+  height: 70%;
+  gap: 3.4%;
 }
 .hud .icon,
 .hud .spinner {

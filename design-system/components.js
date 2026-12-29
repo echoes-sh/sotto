@@ -123,8 +123,6 @@ const displayFrame = `<svg class="display-frame" viewBox="0 0 240 135" preserveA
   <circle cx="119.3" cy="67.8" r=".48" fill="#627795" opacity=".32"/>
 </svg>`;
 
-const notchMark = `<svg class="notch-mark" aria-hidden="true" style="fill:#ff7738;stroke:none" viewBox="0 0 80 80"><path fill-rule="evenodd" d="M1 22Q20 24 33 34V27a20 20 0 0 1 39-6l8 5-9 5Q67 65 34 65L12 75l8-17Q7 49 1 22ZM53 22a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0ZM15 34Q27 56 50 50Q35 40 15 34Z"/></svg>`;
-
 function hudStatus(stage) {
   switch (stage) {
     case 'Listening':
@@ -141,7 +139,7 @@ function hud(style) {
   const notch = style === 'Encoche';
   return `${notch ? displayFrame : ''}<button class="hud" data-action="stop" data-style="${style}"
     aria-label="${style} · Listening · Stop dictation" title="Stop dictation">
-    ${notch ? notchMark : ''}<span class="hud-status">${hudStatus('Listening')}</span></button>`;
+    <span class="hud-status">${wave(notch ? 13 : 11)}</span></button>`;
 }
 
 function stylePicker(current) {
@@ -170,7 +168,6 @@ function shortcutLabel(e) {
 // The standalone design system still works from file://.
 const sharedUI = {
   displayFrame,
-  notchMark,
   wave,
   icon,
   iconButton,
