@@ -295,8 +295,8 @@ button.hud {
   top: 46%;
   border-radius: var(--pill);
   box-shadow:
-    -0.65cqw 0 0.45cqw #ff2c34,
-    -1.6cqw 0 5cqw #ff325dc9,
+    -0.65cqw 0 0.45cqw #ff803f,
+    -1.6cqw 0 5cqw #ff803fc9,
     0 0.6cqw 1.5cqw #37163d55;
 }
 /* Match the frame's 126 × 17 control area. Keep the optical center clear. */
