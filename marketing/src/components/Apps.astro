@@ -1,0 +1,46 @@
+---
+import { siNotion, siGmail, siLinear, siGithub, siObsidian, siDiscord } from 'simple-icons';
+const apps = [siNotion, siGmail, siLinear, siGithub, siObsidian, siDiscord];
+---
+<div class="apps">
+  <div class="row">
+    <p>Dictate in</p>
+    <ul>
+      {apps.map(app =>
+        <li>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={app.path} />
+          </svg>
+          {app.title}
+        </li>
+      )}
+    </ul>
+  </div>
+</div>
+<style>
+  .apps {
+    border-top: 1px solid #ffffff36;
+    background: #04114329;
+    backdrop-filter: blur(28px);
+  }
+  .row {
+    margin-inline: auto;
+    width: min(91%, 79rem);
+    display: flex;
+    align-items: center;
+    min-height: clamp(4.25rem, 10.2svh, 6.35rem);
+    gap: 5%;
+  }
+  p { color: #e0ecff; font-weight: 450; font-size: .99rem; letter-spacing: -.015em; }
+  ul { display: flex; padding: 0; justify-content: space-between; flex: 1; }
+  li { display: flex; align-items: center; gap: .4em; font-weight: 570; font-size: clamp(1.05rem, 1.65vw, 1.48rem); letter-spacing: -.045em; }
+  li:nth-child(2) { font-weight: 460; }
+  li:nth-child(4), li:nth-child(6) { font-weight: 700; }
+  svg { width: 1.14em; height: 1.14em; }
+  @media (max-width: 860px) {
+    .row { padding-block: 1.1rem; display: block; }
+    p { margin-bottom: 1rem; font-size: .9rem; }
+    ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.15rem .3rem; }
+    li { justify-content: center; font-size: clamp(.95rem, 3.9vw, 1.2rem); }
+  }
+</style>

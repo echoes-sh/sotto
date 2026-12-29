@@ -1,0 +1,14 @@
+/node_modules/
+/dist/
+/src-tauri/target/
+/src-tauri/gen/
+.DS_Store
+/release/
+.env
+.env.*
+!.env.example
+*.sqlite3*
+*.pem
+*.p12
+/assets/logo-drafts/
+/assets/sotto-logo-drafts.zip

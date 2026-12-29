@@ -1,0 +1,156 @@
+body {
+  user-select: none;
+  overflow: hidden;
+}
+body .window {
+  width: 100vw;
+  height: 100vh;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  flex-direction: row;
+  background: var(--sidebar);
+  box-shadow: none;
+}
+.window .rail {
+  display: block;
+  width: 190px;
+  padding: 48px 10px 12px;
+}
+.window .rail button {
+  width: 100%;
+  font-size: 13px;
+  gap: 10px;
+}
+.window .pane {
+  overflow: auto;
+  padding: 45px 28px 24px;
+  border-left: 1px solid var(--border);
+}
+.drag {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 38px;
+}
+.pane .heading {
+  margin-bottom: 20px;
+  min-height: 34px;
+}
+.pane h2 {
+  margin: 0;
+}
+.pane p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pane .history-row p,
+li {
+  color: var(--text);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.pane .history-row > div:first-child {
+  min-width: 0;
+}
+.pane .history-row {
+  flex-wrap: nowrap;
+}
+.pane .line {
+  flex-wrap: wrap;
+}
+.pane .permissions {
+  padding: 0;
+}
+.pane .permissions button {
+  display: inline-flex;
+}
+.pane .empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding-top: 100px;
+  text-align: center;
+}
+.empty svg {
+  width: 34px;
+  height: 34px;
+  color: var(--quiet);
+}
+.pane h3 {
+  margin-top: 24px;
+  margin-bottom: 12px;
+}
+.pane form input {
+  width: 0;
+}
+.pane .model-action {
+  font-size: 12px;
+}
+.pane .model {
+  flex-wrap: nowrap;
+}
+.pane .actions button {
+  width: 29px;
+}
+#notice {
+  max-width: 85vw;
+  overflow-wrap: anywhere;
+}
+.pane .path {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  margin-top: 6px;
+  color: var(--quiet);
+}
+.pane .model > div:first-child {
+  min-width: 0;
+}
+.pane .model-action,
+.pane .model button {
+  flex: none;
+}
+.pane #engine {
+  display: block;
+}
+#engine .line {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+}
+#engine input {
+  width: 100%;
+  user-select: text;
+}
+#engine details {
+  padding: 10px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+#engine summary {
+  cursor: pointer;
+}
+.pane .permissions {
+  margin-bottom: 12px;
+}
+.pane kbd {
+  display: inline-block;
+}
+.pane #mic {
+  max-width: 70%;
+}
+.pane .tags span {
+  white-space: nowrap;
+}
+/* Keep scrolled content out of the native title bar hit area. */
+.window .pane {
+  margin-top: 38px;
+  padding-top: 7px;
+}
+body .window {
+  background: linear-gradient(to right, var(--sidebar) 190px, var(--surface) 190px);
+}
+.history-row .actions .retry-clip {
+  width: auto;
+  padding-inline: 8px;
+  color: var(--accent);
+}

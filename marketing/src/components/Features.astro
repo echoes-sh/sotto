@@ -1,0 +1,86 @@
+---
+import history from '../../../docs/screenshots/history.png';
+
+const features = [
+  {
+    name: 'Dictation history',
+    body: 'Copy a past dictation, or keep the audio to replay it and try another model.',
+    icon: 'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
+  },
+  {
+    name: 'Personal dictionary',
+    body: 'Teach Sotto the names you use every day. Say “git hub” and get “GitHub.”',
+    icon: 'M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 19c0-1.1.9-2 2-2h13M9 8h5',
+  },
+  {
+    name: 'Custom shortcuts',
+    body: 'Pick your own key. Tap to start and stop, or hold it down while you speak.',
+    icon: 'M9 9H6a3 3 0 1 1 3-3v12a3 3 0 1 1-3-3h12a3 3 0 1 1-3 3V6a3 3 0 1 1 3 3Z',
+  },
+];
+---
+<section id="features" class="section" aria-labelledby="features-title">
+  <div>
+    <p class="eyebrow">Features</p>
+    <h2 id="features-title">Make it <em>yours.</em></h2>
+    <ul>
+      {features.map(({name, body, icon}) => (
+        <li>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={icon} />
+          </svg>
+          <h3>{name}</h3>
+          <p class="description">{body}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <a class="window" href={history.src} aria-label="View a full-size screenshot of Sotto’s History window">
+    <img src={history.src} alt="Sotto’s History window showing sample dictations with copy, replay and retry controls" width={history.width} height={history.height} loading="lazy" />
+  </a>
+</section>
+<style>
+  .section {
+    display: grid;
+    grid-template-columns: 1.52fr 1fr;
+    align-items: center;
+    gap: 8%;
+  }
+  ul { margin-top: 2.45rem; list-style: none; padding: 0; }
+  li { padding-left: 2.5rem; position: relative; }
+  li + li { margin-top: 1.6rem; }
+  h3 { font-weight: 560; letter-spacing: -.035em; font-size: 1.18rem; margin-bottom: .35rem; }
+  svg { position: absolute; top: .08rem; left: 0; color: #97baff; }
+  .window {
+    display: block;
+    grid-area: 1 / 1;
+    cursor: zoom-in;
+    position: relative;
+    border-radius: .85rem;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px #ffffff30, 0 20px 60px #010203a8;
+    transition: transform .42s var(--ease);
+  }
+  .window::before {
+    content: '';
+    position: absolute;
+    top: 3.2%;
+    left: 2.1%;
+    width: 1.3%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ff605c;
+    box-shadow: 1.5em 0 #ffbd44, 3em 0 #00ca4e;
+    font-size: min(.97vw, .78rem);
+  }
+  .window:hover { transform: translateY(-4px); }
+  img { width: 100%; height: auto; }
+  @media (max-width: 970px) {
+    .section { grid-template-columns: 1fr; gap: 2.6rem; }
+    .window { grid-area: auto; }
+    .window::before { font-size: 1.45vw; }
+  }
+  @media (max-width: 600px) {
+    .window { border-radius: .6rem; }
+  }
+</style>

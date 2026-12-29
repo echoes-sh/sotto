@@ -1,0 +1,24 @@
+{
+  "name": "@sotto/marketing",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "astro check",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "6.0.1",
+    "@fontsource/instrument-serif": "6.0.0",
+    "@sotto/brand": "workspace:*",
+    "astro": "7.5.4",
+    "simple-icons": "^16.42.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  }
+}

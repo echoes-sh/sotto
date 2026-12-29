@@ -1,0 +1,63 @@
+---
+import bird from '@sotto/brand/bird.svg?url';
+
+const alphabet = ' :+•S.*/0ot+1_-';
+const letters = Array.from({ length: 44 }, (_, y) =>
+  Array.from({ length: 75 }, (_, x) => {
+    const n = Math.abs(Math.sin(x * 23 + y * 317) * 973);
+    return alphabet[Math.floor(n % alphabet.length)];
+  }).join('')
+).join('\n');
+---
+<section class="privacy" id="privacy" aria-labelledby="privacy-title">
+  <div class="section">
+    <div>
+      <p class="eyebrow">Privacy</p>
+      <h2 id="privacy-title">Your voice stays<br /><em>on your Mac.</em></h2>
+      <p class="description">Sotto’s built-in models turn speech into text locally. Your recordings never need to travel to a server.</p>
+      <p class="description">Transcripts stay in History. By default, Sotto deletes each recording after a successful transcription and keeps failed takes for you to retry.</p>
+    </div>
+    <div class="art" aria-hidden="true" style={`--bird:url("${bird}")`}>
+      <pre>{letters}</pre>
+    </div>
+  </div>
+</section>
+<style>
+  .privacy {
+    position: relative;
+    background: radial-gradient(ellipse 45% 92% at 75% 55%, #0833954d, transparent), #080e1f;
+    border-block: 1px solid var(--rule);
+    overflow: hidden;
+  }
+  .section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 7%;
+    padding-block: clamp(4.5rem, 7.5vw, 8rem);
+  }
+  .description { max-width: 29rem; color: #bbc3d7; }
+  h2 + .description { margin-top: 1.8rem; }
+  .description + .description { margin-top: .9rem; }
+  .art {
+    container-type: inline-size;
+    filter: drop-shadow(0 0 46px #1455fa77);
+    width: 85%;
+    max-width: 25rem;
+    justify-self: center;
+  }
+  pre {
+    margin: 0;
+    font: 2.25cqw/2.3cqw ui-monospace, monospace;
+    mask: var(--bird) center / contain no-repeat;
+    background: linear-gradient(170deg, #70bfff 15%, #d7ecff 37%, #3584ff 58%, #214ddd 80%);
+    background-clip: text;
+    color: transparent;
+    user-select: none;
+  }
+  @media (max-width: 850px) {
+    .section { grid-template-columns: 1fr; gap: 2.4rem; }
+    .art { width: min(64%, 18rem); }
+    .privacy { background: radial-gradient(ellipse 77% 55% at 50% 80%, #0833954d, transparent), #080e1f; }
+  }
+</style>

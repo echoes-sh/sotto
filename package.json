@@ -1,0 +1,27 @@
+{
+  "name": "sotto",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "workspaces": [
+    "assets",
+    "marketing"
+  ],
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "dev:marketing": "bun run --cwd marketing dev",
+    "build:marketing": "bun run --cwd marketing build",
+    "check:marketing": "bun run --cwd marketing check",
+    "preview:marketing": "bun run --cwd marketing preview"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "typescript": "^5.9"
+  }
+}

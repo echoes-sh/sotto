@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>LSUIElement</key><true/>
+  <key>NSAccessibilityUsageDescription</key><string>Sotto uses Accessibility for your dictation shortcut and to paste text into the active app.</string>
+  <key>NSInputMonitoringUsageDescription</key><string>Sotto listens for your chosen dictation shortcut.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Sotto uses your microphone to transcribe speech on this Mac.</string>
+</dict></plist>

@@ -1,0 +1,45 @@
+<section id="how-it-works" class="section" aria-labelledby="how-title">
+  <p class="eyebrow">How it works</p>
+  <h2 id="how-title">One key. <em>Any app.</em></h2>
+  <ol>
+    <li><h3>Place your cursor</h3><p class="description">Start a message, open a note, or click into a document.</p></li>
+    <li><h3>Press <kbd>Right ⌘</kbd> and speak</h3><p class="description">Say what you want to write. Press the same key again when you’re done.</p></li>
+    <li><h3>Keep writing</h3><p class="description">Sotto pastes your words at the cursor. You can edit them straight away.</p></li>
+  </ol>
+</section>
+<style>
+  ol {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6%;
+    margin-top: 3.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  li { border-top: 1px solid var(--rule); counter-increment: step; }
+  li::before {
+    content: '0' counter(step);
+    color: #9abfff;
+    display: block;
+    margin-block: 1.2rem 1.75rem;
+    font-size: .85rem;
+    font-weight: 520;
+  }
+  h3 { font-weight: 520; letter-spacing: -.035em; font-size: 1.35rem; margin-bottom: .7rem; }
+  kbd {
+    display: inline-block;
+    font: 480 .81em 'Geist Variable', sans-serif;
+    letter-spacing: -.02em;
+    padding: .08em .45em;
+    border-radius: .38em;
+    border: 1px solid #ffffff27;
+    background: linear-gradient(#252732, #15171e);
+    box-shadow: 0 1.5px #ffffff36;
+  }
+  @media (max-width: 850px) {
+    ol { grid-template-columns: 1fr; gap: 2rem; margin-top: 2.5rem; }
+    li { padding-left: 2.6rem; position: relative; border: 0; }
+    li::before { position: absolute; left: 0; top: .2rem; margin: 0; }
+    h3 { font-size: 1.15rem; margin-bottom: .4rem; }
+  }
+</style>

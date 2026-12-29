@@ -1,0 +1,9 @@
+{
+  "name": "@sotto/brand",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    "./icon.svg": "./sotto.svg",
+    "./bird.svg": "./sotto-menu.svg"
+  }
+}

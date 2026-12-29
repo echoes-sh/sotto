@@ -1,0 +1,27 @@
+---
+import bird from '@sotto/brand/bird.svg?url';
+---
+<a class="brand" href="#top" aria-label="Sotto home">
+  <span style={`--bird: url("${bird}")`} aria-hidden="true"></span>Sotto
+</a>
+
+<style>
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .26em;
+    font: 400 2.1rem var(--serif);
+    line-height: 1;
+    letter-spacing: -.035em;
+    width: fit-content;
+  }
+  .brand span {
+    display: inline-block;
+    background: var(--orange);
+    mask: var(--bird) center / contain no-repeat;
+    width: .89em;
+    height: .89em;
+    transition: transform .36s var(--ease);
+  }
+  .brand:hover span { transform: translateY(-2px) rotate(-9deg); }
+</style>

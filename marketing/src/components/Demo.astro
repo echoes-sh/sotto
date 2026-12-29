@@ -1,0 +1,241 @@
+---
+import PlayIcon from './PlayIcon.astro';
+import { peaks } from '../scripts/peaks';
+const transcript = 'Let’s take the early train to the mountains on Friday. I’ll bring the coffee.';
+const starts = [.63, .87, 1.07, 1.2, 1.65, 2.14, 2.32, 2.46, 3.04, 3.23, 4.65, 4.95, 5.2, 5.33];
+---
+<figure id="demo" aria-label="Sample dictation">
+  <audio controls preload="none" src="/dictation.mp3" aria-label="Sample dictation"></audio>
+  <button class="player" aria-label="Play sample dictation" hidden>
+    <span class="control"><PlayIcon /><span class="pause"></span></span>
+    <span class="wave" aria-hidden="true">
+      {peaks.map(height => <i style={`height: ${height}%;`}></i>)}
+    </span>
+    <span class="time" aria-hidden="true">0:06</span>
+  </button>
+  <figcaption>
+    <p>{transcript.split(' ').map((word, i) => <>{i > 0 && ' '}<span data-start={starts[i]}>{word}</span></>)}</p>
+    <button class="copy-text" aria-label="Copy transcript" title="Copy transcript" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true">
+        <path class="sheets" d="M9 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2zM15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/>
+        <path class="check" d="m4 12 5 5L20 6"/>
+      </svg>
+    </button>
+  </figcaption>
+  <span class="notice" role="status"></span>
+</figure>
+
+<script>
+  import { animateField } from '../scripts/field';
+  import { peaks } from '../scripts/peaks';
+
+  const demo = document.querySelector<HTMLElement>('#demo')!;
+  const audio = demo.querySelector('audio')!;
+  const player = demo.querySelector<HTMLButtonElement>('.player')!;
+  const bars = demo.querySelectorAll('i');
+  const copy = demo.querySelector<HTMLButtonElement>('.copy-text')!;
+  const transcript = demo.querySelector('p')!;
+  const notice = demo.querySelector<HTMLElement>('.notice')!;
+  const time = demo.querySelector<HTMLElement>('.time')!;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const words = transcript.querySelectorAll('span');
+  audio.controls = false;
+  player.hidden = false;
+  let frame = 0;
+  let level = 0;
+  let context: AudioContext | undefined;
+  let analyser: AnalyserNode | undefined;
+  const samples = new Uint8Array(2048);
+  const history = new Float32Array(peaks.length);
+  let lastSample = 0;
+
+  // Only the sample player feeds the analyser. The page never opens a microphone.
+  function connectMeter() {
+    if (!context && window.AudioContext && !reduce.matches) {
+      try {
+        context = new AudioContext();
+        const source = context.createMediaElementSource(audio);
+        source.connect(context.destination);
+        analyser = context.createAnalyser();
+        analyser.fftSize = samples.length;
+        source.connect(analyser);
+      } catch {
+        // Native playback and the static waveform also work without Web Audio.
+        analyser = undefined;
+      }
+    }
+    if (context?.state === 'suspended') void context.resume();
+  }
+
+  // Keep the text, level meter and background on the audio's clock, including after pause.
+  function render() {
+    const t = audio.currentTime;
+    const position = audio.duration ? t / audio.duration * peaks.length : 0;
+    const live = analyser && !reduce.matches && !audio.ended;
+    // Keep a rolling window so short consonants and pauses remain visible.
+    if (analyser && live && t - lastSample >= .028) {
+      analyser.getByteTimeDomainData(samples);
+      let peak = 0;
+      for (const sample of samples) peak = Math.max(peak, Math.abs(sample - 128));
+      level = Math.min(1, Math.sqrt(peak / 80));
+      history.copyWithin(0, 1);
+      history[history.length - 1] = level;
+      lastSample = t;
+    }
+    const remaining = Math.ceil((audio.duration || 6.3) - t);
+    time.textContent = '0:0' + (audio.ended ? 6 : Math.min(6, remaining));
+    words.forEach(word => word.classList.toggle('spoken', t >= Number(word.dataset.start)));
+    bars.forEach((bar, i) => {
+      bar.classList.toggle('played', i < position);
+      if (!live) {
+        bar.style.transform = '';
+        return;
+      }
+      bar.style.transform = 'scaleY(' + (5 + history[i] * 88) / peaks[i] + ')';
+    });
+    if (!audio.paused) frame = requestAnimationFrame(render);
+  }
+
+  player.addEventListener('click', () => {
+    notice.textContent = '';
+    if (!audio.paused) return audio.pause();
+    connectMeter();
+    audio.play().catch(() => {
+      if (audio.error) notice.textContent = 'Couldn’t load the sample. Try again.';
+    });
+  });
+  audio.addEventListener('playing', () => {
+    if (audio.currentTime < lastSample) {
+      history.fill(0);
+      lastSample = 0;
+    }
+    demo.dataset.state = 'playing';
+    player.setAttribute('aria-label', 'Pause sample dictation');
+    cancelAnimationFrame(frame);
+    render();
+  });
+  audio.addEventListener('pause', () => {
+    cancelAnimationFrame(frame);
+    void context?.suspend();
+    demo.dataset.state = audio.ended ? 'done' : 'paused';
+    player.setAttribute('aria-label', audio.ended ? 'Replay sample dictation' : 'Resume sample dictation');
+    render();
+  });
+
+  copy.hidden = !navigator.clipboard?.writeText;
+  let timeout: number;
+  copy.addEventListener('click', async () => {
+    clearTimeout(timeout);
+    try {
+      await navigator.clipboard.writeText(transcript.textContent!);
+      notice.textContent = 'Copied';
+      copy.classList.add('copied');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(transcript);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      notice.textContent = 'Text selected. Copy it with ⌘C or Ctrl+C.';
+    }
+    timeout = window.setTimeout(() => {
+      copy.classList.remove('copied');
+      notice.textContent = '';
+    }, 2400);
+  });
+
+  animateField(document.querySelector<HTMLCanvasElement>('.field canvas')!, () => audio.paused ? 0 : level);
+</script>
+<style>
+  figure {
+    position: relative;
+    margin-inline: auto;
+    width: min(96%, 36rem);
+    isolation: isolate;
+    text-align: left;
+    background: linear-gradient(115deg, #ffffff0f, transparent 75%), #101427da;
+    backdrop-filter: blur(28px);
+    border: 1px solid #e2e8ff40;
+    border-radius: 1.4rem;
+    padding: .3rem 1.7rem;
+    box-shadow: inset 0 1px #ffffff18, 0 16px 54px -12px #02061ba6, 0 0 0 5px #ffffff09;
+  }
+  audio { margin: 1rem 0; max-width: 100%; }
+  .player:not([hidden]), figcaption { display: flex; align-items: center; }
+  .player {
+    width: 100%;
+    padding: clamp(.55rem, 3.9svh - 1.2rem, 1rem) 0;
+    gap: 1.32rem;
+  }
+  .control {
+    display: grid;
+    place-items: center;
+    width: 2.7rem;
+    height: 2.7rem;
+    flex-shrink: 0;
+    color: #141931;
+    border-radius: 50%;
+    background: #f8faff;
+    transition: transform .24s var(--ease);
+  }
+  .player:hover .control { transform: scale(1.075); }
+  .player:active .control { transform: scale(.96); }
+  .pause { width: .82rem; height: .9rem; border-inline: .27rem solid; display: none; }
+  [data-state='playing'] .pause { display: block; }
+  [data-state='playing'] .control :global(svg) { display: none; }
+  .wave {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    align-items: center;
+    height: clamp(3.4rem, 7svh, 4.1rem);
+    min-width: 0;
+  }
+  .wave i {
+    width: .61%;
+    border-radius: 3px;
+    background-color: #b6d2ff;
+    transition: background-color .15s, transform .035s linear;
+  }
+  .wave i.played { background-color: #5da1ff; }
+  .time { font-variant-numeric: tabular-nums; color: #c4cce1; font-size: .91rem; }
+  figcaption {
+    min-height: clamp(4.7rem, 9.8svh, 5.7rem);
+    border-top: 1px solid var(--rule);
+    justify-content: space-between;
+    gap: 1.4rem;
+    font-size: 1.06rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #f6f7ff;
+    letter-spacing: -.017em;
+    padding-block: .8rem;
+  }
+  p { text-wrap: balance; }
+  p span { transition: color .12s; }
+  :is([data-state="paused"], [data-state="playing"]) p span:not(.spoken) { color: #98a2bb; }
+  .copy-text {
+    padding: .72rem;
+    margin-right: -.72rem;
+    color: #c0c6d6;
+    border-radius: .6rem;
+  }
+  .copy-text:hover { color: #fff; background: #ffffff10; }
+  .copy-text:not(.copied) .check, .copied .sheets { display: none; }
+  .notice {
+    position: absolute;
+    top: calc(100% + .8rem);
+    right: 0;
+    left: 0;
+    text-align: center;
+    font-size: .88rem;
+  }
+  @media (max-width: 600px) {
+    figure { padding: .1rem 1.15rem; }
+    .player { padding: .7rem 0; gap: .85rem; }
+    .control { width: 2.32rem; height: 2.32rem; }
+    .wave { height: 3.6rem; }
+    .time { font-size: .8rem; }
+    figcaption { gap: .7rem; font-size: .97rem; }
+  }
+</style>

@@ -1,0 +1,37 @@
+---
+import { siApple } from 'simple-icons';
+import { downloadUrl } from '../release';
+
+interface Props {
+  compact?: boolean;
+  light?: boolean;
+}
+const { compact, light } = Astro.props;
+---
+<a class:list={['button', { compact, light }]} href={downloadUrl ?? '#setup'} download={downloadUrl ? true : undefined}>
+  {compact ? (
+    <>
+      {downloadUrl ? 'Download' : 'Get Sotto'}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+      </svg>
+    </>
+  ) : (
+    <>
+      <svg class="apple" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d={siApple.path} />
+      </svg>
+      {downloadUrl ? 'Download for Mac' : 'Get Sotto for Mac'}
+    </>
+  )}
+</a>
+<style>
+  .compact {
+    font-size: .9rem;
+    min-height: 2.6rem;
+    padding: 0 1.12rem;
+    gap: .55rem;
+  }
+  .compact svg { width: 1.1rem; height: 1.1rem; }
+  .apple { width: 1.22em; height: 1.22em; margin: -.13em 0 0 -.15em; }
+</style>

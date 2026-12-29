@@ -1,0 +1,121 @@
+---
+import Brand from './Brand.astro';
+import Download from './Download.astro';
+
+const links = [
+  ['Features', '#features'],
+  ['Privacy', '#privacy'],
+  ['FAQ', '#faq'],
+];
+---
+<header>
+  <Brand />
+  <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="primary">
+    <span></span><span></span>
+  </button>
+  <nav aria-label="Main" id="primary">
+    {links.map(([label, href]) => <a href={href}>{label}</a>)}
+  </nav>
+  <div class="action"><Download compact light /></div>
+</header>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.menu')!;
+  const setOpen = (open: boolean) => toggle.setAttribute('aria-expanded', String(open));
+  toggle.addEventListener('click', () => setOpen(toggle.ariaExpanded !== 'true'));
+  document.addEventListener('click', (e) => {
+    if (!toggle.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && toggle.ariaExpanded === 'true') {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener('focusin', (e) => {
+    if (!(e.target as Element).closest('header')) setOpen(false);
+  });
+</script>
+
+<style>
+  header {
+    width: min(91%, 85rem);
+    margin-inline: auto;
+    padding-block: clamp(1rem, 2.3svh, 1.5rem);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    position: relative;
+    z-index: 3;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100vw;
+    height: 1px;
+    background: var(--rule);
+  }
+  @media (min-width: 761px) {
+    nav { grid-area: 1 / 1; }
+    header :global(.brand) { grid-area: 1 / 2; }
+  }
+  nav, .action {
+    display: flex;
+    align-items: center;
+  }
+  .action { justify-self: end; }
+  nav { gap: clamp(1.25rem, 2.6vw, 2.7rem); }
+  nav a {
+    padding-block: .7rem;
+    font-size: .96rem;
+    letter-spacing: -.025em;
+    color: #c4c6cf;
+    font-weight: 490;
+    transition: color .22s;
+  }
+  nav a:hover { color: #fff; }
+  .menu { display: none; }
+  @media (max-width: 760px) {
+    header {
+      width: calc(100% - 2.5rem);
+      grid-template-columns: 1fr auto auto;
+      column-gap: .62rem;
+    }
+    .menu {
+      display: grid;
+      order: 1;
+      justify-content: center;
+      align-content: center;
+      gap: 5px;
+      height: 44px;
+      width: 42px;
+      margin-right: -9px;
+    }
+    .menu span {
+      width: 20px;
+      height: 1.7px;
+      background: currentColor;
+      border-radius: 2px;
+      transition: transform .25s var(--ease);
+    }
+    [aria-expanded='true'] span:first-child { transform: translateY(3.35px) rotate(45deg); }
+    [aria-expanded='true'] span:last-child { transform: translateY(-3.35px) rotate(-45deg); }
+    nav {
+      display: none;
+      position: absolute;
+      inset: calc(100% - .5rem) 0 auto;
+      background: #13151c;
+      border: 1px solid var(--rule);
+      text-align: left;
+      padding: .6rem 1.4rem;
+      border-radius: 1.2rem;
+      box-shadow: 0 12px 35px #0f27441a, 0 0 0 1px #0f274412;
+    }
+    [aria-expanded='true'] + nav { display: block; }
+    nav a { display: block; padding-block: .96rem; }
+    nav a + a { border-top: 1px solid var(--rule); }
+  }
+</style>

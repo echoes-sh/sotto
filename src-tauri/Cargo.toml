@@ -1,0 +1,43 @@
+[package]
+name = "sotto"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+serde = {version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = "0.38"
+objc2 = "0.6"
+objc2-app-kit = {version = "0.3", default-features = false, features = ["NSPasteboardItem", "NSPasteboard", "NSPanel", "NSWindow", "NSView", "NSColor", "NSScreen", "NSEvent", "NSWorkspace", "NSRunningApplication", "NSGraphics", "libc"] }
+objc2-foundation = {version = "0.3", default-features = false, features = ["NSString", "NSGeometry", "NSArray", "NSValue", "NSNotification", "NSOperation", "NSData", "block2"] }
+objc2-web-kit = {version = "0.3", default-features = false, features = ["WKWebView", "WKNavigation", "WKWebViewConfiguration", "objc2-app-kit", "block2"] }
+cpal = "0.16"
+whisper-rs = {version="0.16",features= ["metal"] }
+sherpa-onnx = "2.0.4"
+sha2 = "0.10"
+walkdir = "2"
+tempfile = "3"
+hound = "3.5"
+crossbeam-channel = "0.5"
+core-graphics = {version="0.25",features= ["elcapitan"] }
+core-foundation = "0.10"
+ringbuf = "0.4"
+ureq = {version="3", features= ["native-tls"],default-features=false}
+wait-timeout = "0.2"
+regex = "1"
+tauri-plugin-autostart = "2"
+block2 = "0.6"
+
+[profile.release]
+opt-level = 3
+strip = "symbols"
+codegen-units = 8
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

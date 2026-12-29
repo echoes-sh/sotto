@@ -1,0 +1,86 @@
+---
+import { downloadUrl, minimumOS } from '../release';
+
+const questions = [
+  ['Which Macs can run Sotto?', `Sotto runs on Macs with Apple silicon and macOS ${minimumOS} or later. To check your Mac, open the Apple menu and choose About This Mac.`],
+  ['Can I dictate without Wi-Fi?', 'Yes. Download a model once or choose one you already have. The built-in speech engines run locally, so you can keep dictating offline.'],
+  ['Which speech models can I use?', 'Start with Whisper base, a 148 MB download in Models. You can also use local Whisper models in GGML format or Parakeet NeMo transducer models in ONNX format.'],
+  ['How long can I speak?', 'Each recording can last up to ten minutes. For longer drafts, stop to paste one section, then press your shortcut again to start the next.'],
+  ['What if I switch apps mid-dictation?', 'Sotto skips the automatic paste if you move to another app. By default, your words are on the clipboard, ready to paste. You can also find them in History.'],
+];
+---
+<section class="section" id="faq" aria-labelledby="faq-title">
+  <div>
+    <p class="eyebrow">FAQ</p>
+    <h2 id="faq-title">Common <em>questions.</em></h2>
+  </div>
+  <div class="questions">
+    <details id="setup">
+      <summary>How do I get started?</summary>
+      <p class="description">
+        {downloadUrl ? (
+          <><a href={downloadUrl} download>Download the Mac app</a>, open the disk image, then drag Sotto into Applications.</>
+        ) : (
+          <>This preview doesn’t include an installer. To build Sotto from the repository on a Mac, run <code>bun install</code> and <code>cargo tauri build</code>, then open the disk image and drag Sotto into Applications.</>
+        )}{' '}
+        Open Sotto and allow Microphone and Accessibility access in Settings. In Models, download Whisper base or select a model on your Mac.
+      </p>
+    </details>
+    {questions.map(([question, answer]) => (
+      <details>
+        <summary>{question}</summary>
+        <p class="description">{answer}</p>
+      </details>
+    ))}
+  </div>
+</section>
+
+<script>
+  const setup = document.querySelector<HTMLDetailsElement>('#setup')!;
+  function showSetup() { setup.open = true; }
+  if (location.hash === '#setup') showSetup();
+  document.querySelectorAll('a[href="#setup"]').forEach(link => link.addEventListener('click', showSetup));
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#setup') showSetup();
+  });
+</script>
+
+<style>
+  .section { display: grid; grid-template-columns: 1fr 1.65fr; gap: 7%; }
+  .questions { border-top: 1px solid var(--rule); }
+  details {
+    border-bottom: 1px solid var(--rule);
+    scroll-margin-top: 3rem;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.5rem 0;
+    font-weight: 490;
+    font-size: clamp(1.05rem, 1.6vw, 1.27rem);
+    letter-spacing: -.034em;
+    list-style: none;
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: '';
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    background:
+      linear-gradient(currentColor 0 0) center / 100% 1.6px no-repeat,
+      linear-gradient(currentColor 0 0) center / 1.6px 100% no-repeat;
+    transition: transform .36s var(--ease);
+  }
+  summary:hover::after, details[open] summary::after { color: #9bbfff; }
+  details[open] summary::after { transform: rotate(45deg); }
+  .description { padding: 0 5% 1.7rem 0; max-width: 60ch; }
+  a { text-decoration: underline; text-underline-offset: .15em; color: var(--ink); }
+  @media (max-width: 850px) {
+    .section { grid-template-columns: 1fr; gap: 2.6rem; }
+    summary { padding: 1.3rem 0; }
+  }
+</style>
