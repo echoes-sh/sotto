@@ -83,6 +83,7 @@ struct Worker {
     engine: Option<Box<dyn TranscriptionEngine>>,
     chunks_session: u64,
     chunks: Vec<String>,
+    chunks_failed: bool,
 }
 impl Worker {
     fn prepare(&mut self, s: &Settings) -> Result<(), String> {
@@ -114,6 +115,7 @@ impl Worker {
             Job::Discard(sid) => {
                 if self.chunks_session == sid {
                     self.chunks.clear();
+                    self.chunks_failed = false;
                 }
                 Ok(())
             }
@@ -121,19 +123,33 @@ impl Worker {
                 if self.chunks_session != session_id {
                     self.chunks_session = session_id;
                     self.chunks.clear();
+                    self.chunks_failed = false;
                 }
-                if !has_speech(&pcm) {
+                if self.chunks_failed || !has_speech(&pcm) {
                     return Ok(());
                 }
-                self.prepare(s)?;
-                let tail_ctx = self.chunks.join(" ");
-                let opts = self.options(&store, s, &tail_ctx)?;
-                let text = self.decode_pcm(&pcm, &opts)?;
-                let trimmed = text.trim();
-                if !trimmed.is_empty() {
-                    self.chunks.push(trimmed.to_string());
+                let decode = (|| -> Result<String, String> {
+                    self.prepare(s)?;
+                    let tail_ctx = self.chunks.join(" ");
+                    let opts = self.options(&store, s, &tail_ctx)?;
+                    self.decode_pcm(&pcm, &opts)
+                })();
+                match decode {
+                    Ok(text) => {
+                        let trimmed = text.trim();
+                        if !trimmed.is_empty() {
+                            self.chunks.push(trimmed.to_string());
+                        }
+                        Ok(())
+                    }
+                    Err(e) => {
+                        // Mark session chunks failed so Job::Speech falls back to decoding
+                        // full_pcm cleanly instead of delivering a truncated transcript.
+                        self.chunks.clear();
+                        self.chunks_failed = true;
+                        Err(e)
+                    }
                 }
-                Ok(())
             }
             Job::Speech {
                 session_id,
@@ -141,11 +157,18 @@ impl Worker {
                 tail_pcm,
                 target,
             } => {
-                let mut parts = if self.chunks_session == session_id {
+                let fallback_full = self.chunks_session == session_id && self.chunks_failed;
+                let mut parts = if self.chunks_session == session_id && !self.chunks_failed {
                     std::mem::take(&mut self.chunks)
                 } else {
                     self.chunks.clear();
                     Vec::new()
+                };
+                self.chunks_failed = false;
+                let decode_slice: &[f32] = if fallback_full {
+                    &full_pcm
+                } else {
+                    &tail_pcm
                 };
                 let duration_ms = (full_pcm.len() / 16) as i64;
                 let save_on_failure = |store: &Store, pcm: &[f32]| {
@@ -153,18 +176,18 @@ impl Worker {
                         let _ = store.preserve(duration_ms, &wav);
                     }
                 };
-                if parts.is_empty() && !has_speech(&tail_pcm) {
+                if parts.is_empty() && !has_speech(decode_slice) {
                     save_on_failure(&store, &full_pcm);
                     return Err("No speech detected. Recording saved.".into());
                 }
-                if has_speech(&tail_pcm) {
+                if has_speech(decode_slice) {
                     if let Err(e) = self.prepare(s) {
                         save_on_failure(&store, &full_pcm);
                         return Err(e);
                     }
                     let tail_ctx = parts.join(" ");
                     let opts = self.options(&store, s, &tail_ctx)?;
-                    match self.decode_pcm(&tail_pcm, &opts) {
+                    match self.decode_pcm(decode_slice, &opts) {
                         Ok(t) => {
                             let trimmed = t.trim();
                             if !trimmed.is_empty() {
@@ -230,6 +253,7 @@ fn inference(app: AppHandle, jobs: Receiver<Job>) {
         current: Default::default(),
         chunks_session: 0,
         chunks: Vec::new(),
+        chunks_failed: false,
     };
     let mut idle = 0;
     loop {
@@ -250,6 +274,10 @@ fn inference(app: AppHandle, jobs: Receiver<Job>) {
         };
         let background = matches!(job, Job::Warm | Job::Chunk { .. } | Job::Discard(_));
         let warm = matches!(job, Job::Warm);
+        let chunk_session = match &job {
+            Job::Chunk { session_id, .. } => Some(*session_id),
+            _ => None,
+        };
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             app.state::<Store>().settings().and_then(|s| {
                 idle = s.idle.saturating_mul(60);
@@ -259,6 +287,10 @@ fn inference(app: AppHandle, jobs: Receiver<Job>) {
         .unwrap_or_else(|_| {
             worker.engine = None;
             worker.chunks.clear();
+            if let Some(sid) = chunk_session {
+                worker.chunks_session = sid;
+                worker.chunks_failed = true;
+            }
             Err("Engine stopped. Retry from History.".into())
         });
         if !background {
@@ -309,9 +341,17 @@ impl Session {
             .store(stage == Stage::Listening, Ordering::Release);
     }
     fn queue(&mut self, app: &AppHandle, job: Job) -> Result<(), String> {
-        self.jobs
-            .try_send(job)
-            .map_err(|_| "Transcription queue is full")?;
+        if let Err(err) = self.jobs.try_send(job) {
+            // Never drop captured audio when the inference queue is saturated.
+            if let Job::Speech { full_pcm, .. } = err.into_inner() {
+                if let Ok(wav) = engine::encode(&full_pcm) {
+                    let _ = app
+                        .state::<Store>()
+                        .preserve((full_pcm.len() / 16) as i64, &wav);
+                }
+            }
+            return Err("Transcription queue is full. Recording saved to History.".into());
+        }
         self.pending += 1;
         if self.capture.is_none() {
             self.show(app, Stage::Transcribing)

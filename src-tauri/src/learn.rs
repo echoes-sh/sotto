@@ -69,17 +69,29 @@ fn strip_edges(word: &str) -> &str {
 /// clean, high-signal word or short-phrase replacements (e.g. "mobile" -> "model",
 /// "soto" -> "Sotto"). Ignores full rewrites and pure punctuation edits.
 pub fn extract_corrections(original: &str, corrected: &str) -> Vec<(String, String)> {
-    let a: Vec<&str> = original
-        .split_whitespace()
-        .map(strip_edges)
-        .filter(|w| !w.is_empty())
+    let raw_a: Vec<&str> = original.split_whitespace().collect();
+    let raw_b: Vec<&str> = corrected.split_whitespace().collect();
+    let a: Vec<(&str, bool)> = raw_a
+        .iter()
+        .filter_map(|&w| {
+            let clean = strip_edges(w);
+            (!clean.is_empty()).then_some((
+                clean,
+                w.ends_with([',', ';', ':', '.', '!', '?']),
+            ))
+        })
         .collect();
-    let b: Vec<&str> = corrected
-        .split_whitespace()
-        .map(strip_edges)
-        .filter(|w| !w.is_empty())
+    let b: Vec<(&str, bool)> = raw_b
+        .iter()
+        .filter_map(|&w| {
+            let clean = strip_edges(w);
+            (!clean.is_empty()).then_some((
+                clean,
+                w.ends_with([',', ';', ':', '.', '!', '?']),
+            ))
+        })
         .collect();
-    if a.is_empty() || b.is_empty() || a == b {
+    if a.is_empty() || b.is_empty() || a.iter().map(|x| x.0).eq(b.iter().map(|x| x.0)) {
         return Vec::new();
     }
     // Case-sensitive LCS alignment so adjacent capitalization + word edits
@@ -93,7 +105,7 @@ pub fn extract_corrections(original: &str, corrected: &str) -> Vec<(String, Stri
     let mut dp = vec![vec![0u16; n + 1]; m + 1];
     for i in (0..m).rev() {
         for j in (0..n).rev() {
-            dp[i][j] = if a[i] == b[j] {
+            dp[i][j] = if a[i].0 == b[j].0 {
                 dp[i + 1][j + 1] + 1
             } else {
                 dp[i + 1][j].max(dp[i][j + 1])
@@ -103,7 +115,7 @@ pub fn extract_corrections(original: &str, corrected: &str) -> Vec<(String, Stri
     let mut matches = Vec::new();
     let (mut i, mut j) = (0, 0);
     while i < m && j < n {
-        if a[i] == b[j] {
+        if a[i].0 == b[j].0 {
             matches.push((i, j));
             i += 1;
             j += 1;
@@ -112,6 +124,11 @@ pub fn extract_corrections(original: &str, corrected: &str) -> Vec<(String, Stri
         } else {
             j += 1;
         }
+    }
+    // Reject full rewrites (e.g. "Call Alice" -> "Email Bob") where no context
+    // anchors survive or over half of the utterance changed.
+    if matches.is_empty() || matches.len() * 2 < m.min(n) {
+        return Vec::new();
     }
 
     let mut out = Vec::new();
@@ -123,25 +140,30 @@ pub fn extract_corrections(original: &str, corrected: &str) -> Vec<(String, Stri
         let span_a = &a[prev_a..ai];
         let span_b = &b[prev_b..bj];
         if !span_a.is_empty() && !span_b.is_empty() && span_a.len() <= 3 && span_b.len() <= 3 {
-            let from = span_a.join(" ");
-            let to = span_b.join(" ");
-            let from_low = from.to_lowercase();
-            let to_low = to.to_lowercase();
-            let is_case_only = from_low == to_low;
-            let case_worth_learning = if is_case_only {
-                let special_case = to.chars().skip(1).any(char::is_uppercase)
-                    || (to.len() >= 2 && to.chars().all(|c| !c.is_lowercase()));
-                to.chars().any(char::is_uppercase) && (special_case || prev_a > 0)
-            } else {
-                true
-            };
-            let ok = case_worth_learning
-                && (span_a.len() >= 2 || !STOPWORDS.contains(&from_low.as_str()))
-                && from.len() >= 2
-                && from.len() <= 64
-                && to.len() <= 64;
-            if ok && seen.insert(from_low.clone()) {
-                out.push((from_low, to));
+            // Do not merge across internal clause punctuation (e.g. "hello, soto").
+            let has_internal_punct = span_a[..span_a.len() - 1].iter().any(|(_, p)| *p)
+                || span_b[..span_b.len() - 1].iter().any(|(_, p)| *p);
+            if !has_internal_punct {
+                let from = span_a.iter().map(|(w, _)| *w).collect::<Vec<_>>().join(" ");
+                let to = span_b.iter().map(|(w, _)| *w).collect::<Vec<_>>().join(" ");
+                let from_low = from.to_lowercase();
+                let to_low = to.to_lowercase();
+                let is_case_only = from_low == to_low;
+                let case_worth_learning = if is_case_only {
+                    let special_case = to.chars().skip(1).any(char::is_uppercase)
+                        || (to.len() >= 2 && to.chars().all(|c| !c.is_lowercase()));
+                    to.chars().any(char::is_uppercase) && (special_case || prev_a > 0)
+                } else {
+                    true
+                };
+                let ok = case_worth_learning
+                    && (span_a.len() >= 2 || !STOPWORDS.contains(&from_low.as_str()))
+                    && from.len() >= 2
+                    && from.len() <= 64
+                    && to.len() <= 64;
+                if ok && seen.insert(from_low.clone()) {
+                    out.push((from_low, to));
+                }
             }
         }
         prev_a = ai + 1;
@@ -167,14 +189,28 @@ pub fn build_prompt(
     session_tail: &str,
 ) -> String {
     const BUDGET: usize = 540;
+    let tail = session_tail.trim();
+    let tail_snippet = if !tail.is_empty() {
+        let chars: Vec<char> = tail.chars().collect();
+        let keep = chars.len().min(200);
+        chars[chars.len() - keep..].iter().collect::<String>()
+    } else {
+        String::new()
+    };
+    // Always reserve space for ongoing session continuity so vocabulary cannot starve it.
+    let prefix_budget = if tail_snippet.is_empty() {
+        BUDGET
+    } else {
+        BUDGET.saturating_sub(tail_snippet.chars().count() + 1)
+    };
     let mut parts: Vec<String> = Vec::new();
     let mut used = 0usize;
 
-    let mut push_part = |s: String| {
-        if s.is_empty() || used >= BUDGET {
+    let mut push_part = |s: String, limit: usize| {
+        if s.is_empty() || used >= limit {
             return;
         }
-        let avail = BUDGET.saturating_sub(used);
+        let avail = limit.saturating_sub(used);
         let piece: String = if s.chars().count() > avail {
             s.chars().take(avail).collect()
         } else {
@@ -189,7 +225,7 @@ pub fn build_prompt(
     // 1. Explicit personal notes / vocabulary hints first.
     let notes = style_notes.trim();
     if !notes.is_empty() {
-        push_part(notes.chars().take(180).collect());
+        push_part(notes.chars().take(180).collect(), prefix_budget);
     }
 
     // 2. Unique vocabulary terms from Dictionary targets + auto-learned profile.
@@ -205,16 +241,12 @@ pub fn build_prompt(
         }
     }
     if !vocab.is_empty() {
-        push_part(vocab.join(", ") + ".");
+        push_part(vocab.join(", ") + ".", prefix_budget);
     }
 
-    // 3. Ongoing utterance tail (highest priority for chunk continuity) or recent speaking style.
-    let tail = session_tail.trim();
-    if !tail.is_empty() {
-        let chars: Vec<char> = tail.chars().collect();
-        let keep = chars.len().min(200);
-        let snippet: String = chars[chars.len() - keep..].iter().collect();
-        push_part(snippet);
+    // 3. Ongoing utterance tail (guaranteed reserved space) or recent speaking style.
+    if !tail_snippet.is_empty() {
+        push_part(tail_snippet, BUDGET);
     } else if !recent_transcripts.is_empty() {
         let mut style_sample = String::new();
         for t in recent_transcripts.iter().take(3) {
@@ -230,7 +262,7 @@ pub fn build_prompt(
                 break;
             }
         }
-        push_part(style_sample);
+        push_part(style_sample, BUDGET);
     }
 
     parts.join(" ")
@@ -272,6 +304,20 @@ mod tests {
         );
         assert!(c.contains(&("t three code".into(), "T3 Code".into())), "{c:?}");
         assert!(c.contains(&("api".into(), "API".into())), "{c:?}");
+    }
+
+    #[test]
+    fn rejects_full_rewrites_and_clause_boundary_merges() {
+        assert!(extract_corrections("Call Alice", "Email Bob").is_empty());
+        assert!(extract_corrections("Say hello, soto please.", "Say hi, Sotto please.").is_empty());
+    }
+
+    #[test]
+    fn reserves_budget_for_session_tail() {
+        let big_vocab: Vec<String> = (0..24).map(|i| format!("LongTechnicalTermNumber{i:02}XYZ")).collect();
+        let prompt = build_prompt("", &big_vocab, &[], &[], "Continuation tail phrase.");
+        assert!(prompt.ends_with("Continuation tail phrase."));
+        assert!(prompt.chars().count() <= 545);
     }
 
     #[test]

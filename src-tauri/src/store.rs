@@ -114,11 +114,28 @@ impl Store {
     }
     pub fn save(&self, settings: &Settings) -> Result<()> {
         let mut cache = self.settings_cache.lock().map_err(error)?;
-        let temp = self.path.with_extension("tmp");
-        fs::write(&temp, serde_json::to_vec_pretty(settings).map_err(error)?).map_err(error)?;
-        fs::rename(temp, &self.path).map_err(error)?;
+        self.write_settings(settings)?;
         *cache = settings.clone();
         Ok(())
+    }
+    fn write_settings(&self, settings: &Settings) -> Result<()> {
+        let temp = self.path.with_extension("tmp");
+        fs::write(&temp, serde_json::to_vec_pretty(settings).map_err(error)?).map_err(error)?;
+        fs::rename(temp, &self.path).map_err(error)
+    }
+    /// Atomically assign a default model only if no CLI or valid model is configured.
+    pub fn set_default_model_if_missing(&self, path: &str) -> Result<bool> {
+        let mut cache = self.settings_cache.lock().map_err(error)?;
+        if !cache.cli.is_empty()
+            || (!cache.model.is_empty() && std::path::Path::new(&cache.model).exists())
+        {
+            return Ok(false);
+        }
+        let mut next = cache.clone();
+        next.model = path.to_string();
+        self.write_settings(&next)?;
+        *cache = next;
+        Ok(true)
     }
     pub fn models(&self) -> PathBuf {
         self.path.with_file_name("models")
@@ -214,24 +231,25 @@ impl Store {
             return Err("Transcript cannot be empty".into());
         }
         let db = self.db.lock().map_err(error)?;
-        let original: String = db
+        let tx = db.unchecked_transaction().map_err(error)?;
+        let original: String = tx
             .query_row("SELECT transcript FROM history WHERE id=?1", [id], |r| {
                 r.get(0)
             })
             .map_err(error)?;
-        db.execute(
+        tx.execute(
             "UPDATE history SET transcript=?1 WHERE id=?2",
             params![corrected, id],
         )
         .map_err(error)?;
         let learned = learn::extract_corrections(&original, corrected);
         for (from, to) in &learned {
-            db.execute(
+            tx.execute(
                 "INSERT OR REPLACE INTO replacements VALUES(?1,?2)",
                 params![from, to],
             )
             .map_err(error)?;
-            db.execute(
+            tx.execute(
                 "INSERT INTO vocabulary(term,display,uses,updated) VALUES(?1,?2,3,strftime('%s','now'))
                  ON CONFLICT(term) DO UPDATE SET
                    display=excluded.display,
@@ -241,6 +259,7 @@ impl Store {
             )
             .map_err(error)?;
         }
+        tx.commit().map_err(error)?;
         drop(db);
         let _ = self.observe_transcript(corrected);
         Ok(learned)

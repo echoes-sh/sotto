@@ -81,6 +81,9 @@ function escapeText(text: string) {
   node.textContent = text;
   return node.innerHTML;
 }
+function escapeAttr(text: string) {
+  return escapeText(text).replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
 function historyView() {
   const rows = data.history.map(([time, ms, text]) => [
     new Date(time * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
@@ -171,17 +174,19 @@ function engineForm() {
     ${ui.field('Unload after inactivity', '<select name="idle" aria-label="Unload after inactivity"><option value="0">Keep warm</option><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select>')}
     <button>Save engine settings</button></form>`;
 }
-function voiceLearningSection() {
-  const s = data.settings;
-  const chips = data.learned.length
+function learnedSectionHtml() {
+  return data.learned.length
     ? `<div class="learned-list">${data.learned
         .map(
           ([term, uses]) =>
-            `<span class="chip" title="Used ${uses}×">${escapeText(term)}<button type="button" data-action="forget-term" data-term="${escapeText(term).replaceAll('"', '&quot;')}" aria-label="Forget ${escapeText(term)}">×</button></span>`,
+            `<span class="chip" title="Used ${uses}×">${escapeText(term)}<button type="button" data-action="forget-term" data-term="${escapeAttr(term)}" aria-label="Forget ${escapeAttr(term)}">×</button></span>`,
         )
         .join('')}</div>
       <button type="button" data-action="clear-learned" class="subtle">Reset learned vocabulary</button>`
     : '<p>Sotto will automatically learn names, jargon, and edits as you dictate and correct transcripts in History.</p>';
+}
+function voiceLearningSection() {
+  const s = data.settings;
   return `<h3>Voice adaptation</h3>
     ${ui.field('Learn how I talk', ui.toggle('Adapt locally to your vocabulary, phrasing, and edits', s.adapt_voice, 'adapt_voice'))}
     <form id="voice-style">
@@ -189,7 +194,7 @@ function voiceLearningSection() {
       <button>Save style notes</button>
     </form>
     <h3>Learned from your dictations</h3>
-    ${chips}`;
+    <div id="learned-section">${learnedSectionHtml()}</div>`;
 }
 function content(page: Page) {
   const s = data.settings;
@@ -248,19 +253,18 @@ function render() {
   pane.innerHTML = `<div class="heading"><h2>${active}</h2>${tools}</div>${content(active)}`;
   const key = pane.querySelector('kbd');
   if (key) key.textContent = capturing ? 'Press a shortcut…' : data.settings.shortcut;
-  pane
-    .querySelectorAll<HTMLButtonElement>('[data-action=play],[data-action=transcribe]')
-    .forEach((b) => {
-      const row = data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)];
-      b.disabled = !row[4];
+  pane.querySelectorAll<HTMLElement>('[data-entry]').forEach((row) => {
+    const entry = data.history[Number(row.dataset.entry)];
+    if (!entry) return;
+    row.dataset.id = String(entry[3]);
+    row.querySelectorAll<HTMLButtonElement>('[data-action=play],[data-action=transcribe]').forEach((b) => {
+      b.disabled = !entry[4];
       b.title = b.disabled
         ? 'No saved audio. Enable retention in Hotkeys & Audio.'
         : b.dataset.action === 'play'
           ? 'Replay'
           : 'Re-transcribe';
     });
-  pane.querySelectorAll<HTMLElement>('[data-entry]').forEach((row) => {
-    const entry = data.history[Number(row.dataset.entry)];
     if (!entry[2]) {
       row.querySelector('[data-action=copy]')?.remove();
       row.querySelector('[data-action=edit]')?.remove();
@@ -388,7 +392,7 @@ async function click(b: HTMLButtonElement) {
     case 'record':
       return recorder(!capturing);
     case 'edit': {
-      const id = data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)][3];
+      const id = Number(b.closest<HTMLElement>('[data-entry]')!.dataset.id);
       editingId = editingId === id ? null : id;
       render();
       return;
@@ -399,7 +403,7 @@ async function click(b: HTMLButtonElement) {
       return;
     case 'play':
     case 'transcribe': {
-      const id = data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)][3];
+      const id = Number(b.closest<HTMLElement>('[data-entry]')!.dataset.id);
       if (action === 'play') return replay(id);
       return invoke('transcribe', { id });
     }
@@ -417,12 +421,15 @@ async function click(b: HTMLButtonElement) {
       }
       return;
     }
-    case 'copy':
-      await navigator.clipboard.writeText(
-        data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)][2],
-      );
-      notify('Copied');
+    case 'copy': {
+      const id = Number(b.closest<HTMLElement>('[data-entry]')!.dataset.id);
+      const entry = data.history.find((row) => row[3] === id);
+      if (entry) {
+        await navigator.clipboard.writeText(entry[2]);
+        notify('Copied');
+      }
       break;
+    }
     case 'remove':
       await invoke('replace_word', { phrase: data.words[index][0], replacement: null });
       await refresh();
@@ -443,6 +450,7 @@ document.addEventListener('click', (e) => {
   if (button) void click(button).catch(notify);
 });
 pane.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
   const ta = (e.target as Element).closest<HTMLTextAreaElement>('.inline-edit textarea');
   if (!ta) return;
   if (e.key === 'Escape') {
@@ -541,7 +549,10 @@ async function start() {
         data.words = next.words;
         data.learned = next.learned;
         if (active === 'History' && editingId === null) render();
-        else if (active === 'Dictionary') render();
+        else if (active === 'Dictionary') {
+          const learnedBox = pane.querySelector('#learned-section');
+          if (learnedBox) learnedBox.innerHTML = learnedSectionHtml();
+        }
       })
       .catch(notify);
   });

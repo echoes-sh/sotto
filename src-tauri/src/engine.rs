@@ -230,20 +230,22 @@ impl TranscriptionEngine for Parakeet {
                 .map(|r| r.text)
                 .ok_or("Parakeet decode failed".into());
         }
-        let streams: Vec<_> = slices
-            .into_iter()
-            .map(|slice| {
-                let stream = self.0.create_stream();
-                stream.accept_waveform(16000, slice);
-                stream
-            })
-            .collect();
-        let refs: Vec<_> = streams.iter().collect();
-        self.0.decode_multiple_streams(&refs);
-        let mut parts = Vec::with_capacity(streams.len());
-        for stream in streams {
-            let result = stream.get_result().ok_or("Parakeet decode failed")?;
-            parts.push(result.text);
+        let mut parts = Vec::with_capacity(slices.len());
+        for batch in slices.chunks(4) {
+            let streams: Vec<_> = batch
+                .iter()
+                .map(|slice| {
+                    let stream = self.0.create_stream();
+                    stream.accept_waveform(16000, slice);
+                    stream
+                })
+                .collect();
+            let refs: Vec<_> = streams.iter().collect();
+            self.0.decode_multiple_streams(&refs);
+            for stream in streams {
+                let result = stream.get_result().ok_or("Parakeet decode failed")?;
+                parts.push(result.text);
+            }
         }
         Ok(parts.join(" "))
     }

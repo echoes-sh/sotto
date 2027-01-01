@@ -102,30 +102,23 @@ fn main() {
             let bg = app.handle().clone();
             let models_dir = store.models();
             let custom_folder = s.folder.clone();
+            let gen = models::next_scan_gen();
             std::thread::spawn(move || {
                 let catalog = models::scan(&models_dir, &custom_folder);
-                *bg.state::<models::Cached>().0.lock().unwrap() = Some(catalog.clone());
-                *bg.state::<menu::Available>().0.lock().unwrap() = catalog.models.clone();
+                if !models::commit_scan(&bg, gen, catalog.clone()) {
+                    return;
+                }
                 let store = bg.state::<Store>();
-                if let Ok(mut current) = store.settings() {
-                    if current.cli.is_empty()
-                        && (current.model.is_empty()
-                            || !std::path::Path::new(&current.model).exists())
-                    {
-                        if let Some(best) = catalog
-                            .models
-                            .iter()
-                            .find(|m| m.backend != "External CLI")
-                        {
-                            current.model = best.path.clone();
-                            if store.save(&current).is_ok() {
-                                let _ = runtime::send(&bg, runtime::Action::Warm);
-                                let _ = bg.emit("settings-changed", ());
-                            }
-                        }
+                if let Some(best) = catalog
+                    .models
+                    .iter()
+                    .find(|m| m.backend != "External CLI")
+                {
+                    if store.set_default_model_if_missing(&best.path).unwrap_or(false) {
+                        let _ = runtime::send(&bg, runtime::Action::Warm);
+                        let _ = bg.emit("settings-changed", ());
                     }
                 }
-                menu::refresh(&bg);
                 let _ = bg.emit("catalog-changed", ());
             });
             if !std::env::args().any(|a| a == "--background") {
