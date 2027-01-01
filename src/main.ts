@@ -40,6 +40,9 @@ let recording = false;
 let progress: { name: string; percent: number } | null = null;
 let capturing = false;
 let editingId: number | null = null;
+let appVersion = '';
+let availableVersion: string | null = null;
+let checkingUpdates = false;
 type Settings = {
   binding: number[];
   toggle: boolean;
@@ -174,6 +177,18 @@ function engineForm() {
     ${ui.field('Unload after inactivity', '<select name="idle" aria-label="Unload after inactivity"><option value="0">Keep warm</option><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select>')}
     <button>Save engine settings</button></form>`;
 }
+function updatesSectionHtml() {
+  return ui.field(
+    appVersion ? `Sotto v${escapeText(appVersion)}` : 'Sotto',
+    availableVersion
+      ? `<button data-action="install-update" data-version="${escapeAttr(availableVersion)}" class="primary">Install v${escapeText(availableVersion)} &amp; restart</button>`
+      : `<button data-action="check-updates" ${checkingUpdates ? 'disabled' : ''}>${checkingUpdates ? 'Checking…' : 'Check for updates'}</button>`,
+  );
+}
+function syncUpdatesSection() {
+  const box = pane.querySelector('#updates-section');
+  if (box) box.innerHTML = updatesSectionHtml();
+}
 function learnedSectionHtml() {
   return data.learned.length
     ? `<div class="learned-list">${data.learned
@@ -235,6 +250,7 @@ function content(page: Page) {
         '<p>Open Sotto in the menu bar when you sign in.</p>' +
         hotkeys() +
         engineForm() +
+        `<h3>Updates</h3><div id="updates-section">${updatesSectionHtml()}</div>` +
         '<h3>Permissions</h3><div class="permissions"></div><p>Choose a permission to open System Settings.</p>'
       );
   }
@@ -348,9 +364,28 @@ const update = document.querySelector<HTMLElement>('#update')!;
 const installButton = update.querySelector('button')!;
 async function refreshUpdate() {
   const version = await invoke<string | null>('available_update');
+  availableVersion = version;
   update.hidden = !version;
   update.querySelector('span')!.textContent = version ? `Sotto ${version} available` : '';
   installButton.dataset.version = version ?? '';
+  syncUpdatesSection();
+}
+async function checkUpdates() {
+  if (checkingUpdates) return;
+  checkingUpdates = true;
+  syncUpdatesSection();
+  try {
+    const found = await invoke<string | null>('check_for_updates');
+    await refreshUpdate();
+    notify(
+      found
+        ? `Sotto v${found} is available — click Install to update.`
+        : `You’re up to date${appVersion ? ` (v${appVersion})` : ''}.`,
+    );
+  } finally {
+    checkingUpdates = false;
+    syncUpdatesSection();
+  }
 }
 
 async function click(b: HTMLButtonElement) {
@@ -368,6 +403,8 @@ async function click(b: HTMLButtonElement) {
   if (group && value) return save({ [group]: value });
   const index = Number(b.closest<HTMLElement>('[data-index]')?.dataset.index);
   switch (action) {
+    case 'check-updates':
+      return checkUpdates();
     case 'install-update':
       if (recording || progress) {
         notify('Finish recording or downloading models before updating.');
@@ -540,6 +577,8 @@ pane.addEventListener('submit', (e) => {
 });
 async function start() {
   await listen('update-changed', () => void refreshUpdate().catch(notify));
+  await listen('check-updates', () => void checkUpdates().catch(notify));
+  appVersion = await invoke<string>('app_version').catch(() => '');
   void refreshUpdate().catch(notify);
   await listen('catalog-changed', () => void scan(false).catch(notify));
   await listen('history-changed', () => {

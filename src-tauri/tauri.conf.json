@@ -1,6 +1,6 @@
 {
   "productName": "Sotto",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "identifier": "app.sotto.mac",
   "build": {
     "beforeDevCommand": "bun run dev",

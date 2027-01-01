@@ -49,14 +49,32 @@ fn bundled(executable: &std::path::Path) -> bool {
             .is_some_and(|ext| ext == "app")
 }
 
-pub fn start(app: &AppHandle) {
-    // Only distribution builds have a trusted key. Never replace a development binary.
-    if !std::env::current_exe().is_ok_and(|path| bundled(&path))
-        || app.config().plugins.0["updater"]["pubkey"]
+fn can_check(app: &AppHandle) -> bool {
+    std::env::current_exe().is_ok_and(|path| bundled(&path))
+        && !app.config().plugins.0["updater"]["pubkey"]
             .as_str()
             .unwrap_or_default()
             .is_empty()
-    {
+}
+
+fn store_available(app: &AppHandle, next: Option<Update>) {
+    let updates = app.state::<Updates>();
+    let mut status = updates.0.lock().unwrap();
+    if !status.installing {
+        let changed = status.available.as_ref().map(|u| &u.version)
+            != next.as_ref().map(|u| &u.version);
+        status.available = next;
+        drop(status);
+        if changed {
+            menu::refresh(app);
+            let _ = app.emit("update-changed", ());
+        }
+    }
+}
+
+pub fn start(app: &AppHandle) {
+    // Only distribution builds have a trusted key. Never replace a development binary.
+    if !can_check(app) {
         return;
     }
     let app = app.clone();
@@ -66,21 +84,28 @@ pub fn start(app: &AppHandle) {
             timer.tick().await;
             // Keep the last known offer while offline. Never focus a hidden login window.
             if let Ok(next) = check(&app).await {
-                let updates = app.state::<Updates>();
-                let mut status = updates.0.lock().unwrap();
-                if !status.installing {
-                    let changed = status.available.as_ref().map(|u| &u.version)
-                        != next.as_ref().map(|u| &u.version);
-                    status.available = next;
-                    drop(status);
-                    if changed {
-                        menu::refresh(&app);
-                        let _ = app.emit("update-changed", ());
-                    }
-                }
+                store_available(&app, next);
             }
         }
     });
+}
+
+#[tauri::command]
+pub fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+pub async fn check_for_updates(app: AppHandle) -> Result<Option<String>, String> {
+    if !can_check(&app) {
+        return Err("Update checks require a signed Sotto.app bundle.".into());
+    }
+    let next = check(&app)
+        .await
+        .map_err(|_| "Could not check for updates. Check your internet connection and retry.")?;
+    let version = next.as_ref().map(|u| u.version.clone());
+    store_available(&app, next);
+    Ok(version)
 }
 
 #[tauri::command]
