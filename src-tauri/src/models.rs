@@ -5,7 +5,10 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,12 +21,14 @@ pub struct Model {
     pub backend: &'static str,
     pub bytes: u64,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Catalog {
     pub models: Vec<Model>,
     pub engines: Vec<String>,
     pub downloads: Vec<(&'static str, u64)>,
 }
+#[derive(Default)]
+pub struct Cached(pub Mutex<Option<Catalog>>);
 const DOWNLOADS: [(&str, u64, &str); 3] = [
     (
         "ggml-base.bin",
@@ -180,9 +185,21 @@ pub fn scan(dir: &Path, custom: &str) -> Catalog {
     }
 }
 #[tauri::command]
+pub async fn cached_catalog(app: AppHandle) -> Result<Catalog, String> {
+    if let Some(cached) = app.state::<Cached>().0.lock().unwrap().clone() {
+        return Ok(cached);
+    }
+    catalog(app).await
+}
+#[tauri::command]
 pub async fn catalog(app: AppHandle) -> Result<Catalog, String> {
     let s = app.state::<Store>();
-    let c = scan(&s.models(), &s.settings()?.folder);
+    let models_dir = s.models();
+    let folder = s.settings()?.folder;
+    let c = tauri::async_runtime::spawn_blocking(move || scan(&models_dir, &folder))
+        .await
+        .map_err(|e| e.to_string())?;
+    *app.state::<Cached>().0.lock().unwrap() = Some(c.clone());
     *app.state::<crate::menu::Available>().0.lock().unwrap() = c.models.clone();
     crate::menu::refresh(&app);
     Ok(c)

@@ -1,6 +1,6 @@
 // Keep the native model warm across requests, outside the UI process. A
 // blocked pipe, native crash or hung decoder is bounded by the same deadline.
-use crate::engine::{self, TranscriptionEngine};
+use crate::engine::{self, Options, TranscriptionEngine};
 use crossbeam_channel::{bounded, Sender};
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
@@ -9,9 +9,13 @@ use std::{
 };
 
 type Reply = Result<String, String>;
+struct Request {
+    options: Options,
+    pcm: Vec<u8>,
+}
 struct Process {
     child: Child,
-    requests: Sender<Vec<u8>>,
+    requests: Sender<Request>,
     replies: crossbeam_channel::Receiver<Reply>,
 }
 impl Drop for Process {
@@ -30,9 +34,16 @@ impl Process {
     }
 }
 impl TranscriptionEngine for Process {
-    fn transcribe(&mut self, pcm: &[f32]) -> Reply {
+    fn transcribe(&mut self, pcm: &[f32], options: &Options) -> Reply {
+        let mut raw = Vec::with_capacity(pcm.len() * 4);
+        for &s in pcm {
+            raw.extend_from_slice(&s.to_le_bytes());
+        }
         self.requests
-            .try_send(engine::encode(pcm)?)
+            .try_send(Request {
+                options: options.clone(),
+                pcm: raw,
+            })
             .map_err(|_| "Local engine stopped")?;
         self.receive(120)
     }
@@ -49,11 +60,11 @@ pub fn start(model: &str, cli: &str) -> Result<Box<dyn TranscriptionEngine>, Str
         .map_err(|e| e.to_string())?;
     let mut input = child.stdin.take().unwrap();
     let mut output = BufReader::new(child.stdout.take().unwrap());
-    let (requests, rx) = bounded::<Vec<u8>>(1);
+    let (requests, rx) = bounded::<Request>(1);
     let (tx, replies) = bounded(1);
     std::thread::spawn(move || loop {
         let mut line = String::new();
-        if !matches!(output.read_line(&mut line),Ok(n) if n>0) {
+        if !matches!(output.read_line(&mut line), Ok(n) if n > 0) {
             break;
         }
         let Ok(result) = serde_json::from_str::<Reply>(&line) else {
@@ -62,10 +73,16 @@ pub fn start(model: &str, cli: &str) -> Result<Box<dyn TranscriptionEngine>, Str
         if tx.send(result).is_err() {
             break;
         }
-        let Ok(bytes) = rx.recv() else { break };
+        let Ok(req) = rx.recv() else { break };
+        let Ok(meta) = serde_json::to_vec(&req.options) else {
+            break;
+        };
         if input
-            .write_all(&(bytes.len() as u32).to_le_bytes())
-            .and_then(|_| input.write_all(&bytes))
+            .write_all(&(meta.len() as u32).to_le_bytes())
+            .and_then(|_| input.write_all(&meta))
+            .and_then(|_| input.write_all(&(req.pcm.len() as u32).to_le_bytes()))
+            .and_then(|_| input.write_all(&req.pcm))
+            .and_then(|_| input.flush())
             .is_err()
         {
             break;
@@ -91,16 +108,43 @@ pub fn serve(model: &str) -> io::Result<()> {
         Ok(e) => e,
         Err(e) => return reply(Err(e)),
     };
+    // Run a tiny silent warmup pass while starting so GPU shaders, Metal
+    // buffers, and ONNX Runtime memory arenas are hot before first dictation.
+    engine.warmup();
     reply(Ok(String::new()))?;
-    let mut header = [0; 4];
+    let mut header = [0u8; 4];
+    let mut raw_buf = Vec::new();
+    let mut pcm_buf = Vec::new();
     while input.read_exact(&mut header).is_ok() {
-        let size = u32::from_le_bytes(header) as usize;
-        if size > 21_000_000 {
+        let meta_len = u32::from_le_bytes(header) as usize;
+        if meta_len > 64 * 1024 {
             break;
         }
-        let mut bytes = vec![0; size];
-        input.read_exact(&mut bytes)?;
-        reply(engine::decode(&bytes).and_then(|pcm| engine.transcribe(&pcm)))?;
+        let mut meta = vec![0u8; meta_len];
+        input.read_exact(&mut meta)?;
+        let options: Options = match serde_json::from_slice(&meta) {
+            Ok(o) => o,
+            Err(e) => {
+                reply(Err(e.to_string()))?;
+                continue;
+            }
+        };
+        if input.read_exact(&mut header).is_err() {
+            break;
+        }
+        let pcm_bytes = u32::from_le_bytes(header) as usize;
+        // Up to ~650 seconds of 16 kHz mono f32 audio (~41.6 MB).
+        if pcm_bytes > 42_000_000 || pcm_bytes % 4 != 0 {
+            break;
+        }
+        raw_buf.resize(pcm_bytes, 0);
+        input.read_exact(&mut raw_buf)?;
+        pcm_buf.clear();
+        pcm_buf.reserve(pcm_bytes / 4);
+        for chunk in raw_buf.chunks_exact(4) {
+            pcm_buf.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+        }
+        reply(engine.transcribe(&pcm_buf, &options))?;
     }
     Ok(())
 }
