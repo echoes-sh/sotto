@@ -21,7 +21,7 @@ Prefer to hold the key while you talk? Switch from **Toggle** to **Push-to-Talk*
 
 ## Install Sotto
 
-[Download Sotto v0.0.2 for Apple silicon](https://github.com/echoes-sh/sotto/releases/download/v0.0.2/Sotto_0.0.2_aarch64.dmg) · [Release notes and checksum](https://github.com/echoes-sh/sotto/releases/tag/v0.0.2)
+[Download Sotto v0.0.3 for Apple silicon](https://github.com/echoes-sh/sotto/releases/download/v0.0.3/Sotto_0.0.3_aarch64.dmg) · [Release notes and checksum](https://github.com/echoes-sh/sotto/releases/tag/v0.0.3)
 
 This build is ad hoc signed and has not been notarized by Apple. macOS may block it on first launch.
 
