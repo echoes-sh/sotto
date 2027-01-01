@@ -134,15 +134,15 @@ pub fn serve(model: &str) -> io::Result<()> {
         }
         let pcm_bytes = u32::from_le_bytes(header) as usize;
         // Up to ~650 seconds of 16 kHz mono f32 audio (~41.6 MB).
-        if pcm_bytes > 42_000_000 || pcm_bytes % 4 != 0 {
+        if pcm_bytes > 42_000_000 || !pcm_bytes.is_multiple_of(4) {
             break;
         }
         raw_buf.resize(pcm_bytes, 0);
         input.read_exact(&mut raw_buf)?;
         pcm_buf.clear();
         pcm_buf.reserve(pcm_bytes / 4);
-        for chunk in raw_buf.chunks_exact(4) {
-            pcm_buf.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+        for &chunk in raw_buf.as_chunks::<4>().0 {
+            pcm_buf.push(f32::from_le_bytes(chunk));
         }
         reply(engine.transcribe(&pcm_buf, &options))?;
     }

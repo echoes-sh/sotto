@@ -69,6 +69,8 @@ fn build(app: &AppHandle) -> Result<Menu<tauri::Wry>, Box<dyn std::error::Error>
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     if let Some(version) = crate::updates::available_update(app.state()) {
         menu.append(&item("update", &format!("Sotto {version} Available…"))?)?;
+    } else {
+        menu.append(&item("check-updates", "Check for Updates…")?)?;
     }
     menu.append(&item("quit", "Quit Sotto")?)?;
     Ok(menu)
@@ -101,6 +103,11 @@ fn select(app: &AppHandle, id: &str) -> Result<(), Box<dyn std::error::Error>> {
         match id {
             "toggle" => runtime::send(app, Action::Toggle)?,
             "update" => crate::open_main(app)?,
+            "check-updates" => {
+                crate::open_main(app)?;
+                app.emit("navigate", "Settings")?;
+                app.emit("check-updates", ())?;
+            }
             "quit" => app.exit(0),
             page => {
                 crate::open_main(app)?;

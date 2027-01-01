@@ -57,7 +57,9 @@ fn main() {
         .manage(models::Cached::default())
         .invoke_handler(tauri::generate_handler![
             login,
+            updates::app_version,
             updates::available_update,
+            updates::check_for_updates,
             updates::install_update,
             store::snapshot,
             store::save_settings,
