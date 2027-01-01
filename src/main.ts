@@ -14,6 +14,21 @@ const pages = {
   Dictionary: 'dictionary',
   Settings: 'settings',
 };
+const languages: [string, string][] = [
+  ['', 'Auto-detect'],
+  ['en', 'English'],
+  ['fr', 'French'],
+  ['es', 'Spanish'],
+  ['de', 'German'],
+  ['it', 'Italian'],
+  ['pt', 'Portuguese'],
+  ['nl', 'Dutch'],
+  ['ja', 'Japanese'],
+  ['zh', 'Chinese'],
+  ['ko', 'Korean'],
+  ['ar', 'Arabic'],
+  ['ru', 'Russian'],
+];
 type Page = keyof typeof pages;
 type Model = { name: string; path: string; backend: string; bytes: number };
 type Catalog = { models: Model[]; engines: string[]; downloads: [string, number][] };
@@ -24,6 +39,7 @@ let ready = false;
 let recording = false;
 let progress: { name: string; percent: number } | null = null;
 let capturing = false;
+let editingId: number | null = null;
 type Settings = {
   binding: number[];
   toggle: boolean;
@@ -38,11 +54,15 @@ type Settings = {
   paste: boolean;
   restore_clipboard: boolean;
   model: string;
+  language: string;
+  adapt_voice: boolean;
+  style_notes: string;
 };
 type Snapshot = {
   settings: Settings;
   history: [number, number, string, number, boolean][];
   words: [string, string][];
+  learned: [string, number][];
 };
 type Access = { microphone: string; accessibility: boolean };
 const pane = document.querySelector<HTMLElement>('.pane')!;
@@ -54,12 +74,15 @@ function notify(value: unknown) {
   const notice = document.querySelector('#notice')!;
   notice.textContent = String(value);
   clearTimeout(timeout);
-  timeout = window.setTimeout(() => (notice.textContent = ''), 3000);
+  timeout = window.setTimeout(() => (notice.textContent = ''), 3500);
 }
 function escapeText(text: string) {
   const node = document.createElement('span');
   node.textContent = text;
   return node.innerHTML;
+}
+function escapeAttr(text: string) {
+  return escapeText(text).replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 function historyView() {
   const rows = data.history.map(([time, ms, text]) => [
@@ -131,14 +154,47 @@ function microphoneOptions() {
     )
     .join('');
 }
+function languageOptions() {
+  const current = data.settings.language || '';
+  return languages
+    .map(
+      ([code, label]) =>
+        `<option value="${code}" ${code === current ? 'selected' : ''}>${label}</option>`,
+    )
+    .join('');
+}
 function engineForm() {
   return `<h3>Local engine</h3><form id="engine">
+    ${ui.field('Language', `<select name="language" aria-label="Language">${languageOptions()}</select>`)}
+    <p>Pinning a language skips Whisper language detection on every dictation for faster transcription.</p>
     ${ui.field('Model folder', '<input name="folder" placeholder="Automatic discovery" aria-label="Model folder">')}
     ${ui.field('CLI executable', '<input name="cli" placeholder="Built-in engines" aria-label="CLI executable">')}
     <p>Optional trusted local executable. Sotto passes -m MODEL -f WAV -nt and reads text from stdout.</p>
     ${catalog.engines.length ? `<details><summary>Detected executables</summary>${catalog.engines.map((e) => `<p class="path">${escapeText(e)}</p>`).join('')}</details>` : ''}
     ${ui.field('Unload after inactivity', '<select name="idle" aria-label="Unload after inactivity"><option value="0">Keep warm</option><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option></select>')}
     <button>Save engine settings</button></form>`;
+}
+function learnedSectionHtml() {
+  return data.learned.length
+    ? `<div class="learned-list">${data.learned
+        .map(
+          ([term, uses]) =>
+            `<span class="chip" title="Used ${uses}×">${escapeText(term)}<button type="button" data-action="forget-term" data-term="${escapeAttr(term)}" aria-label="Forget ${escapeAttr(term)}">×</button></span>`,
+        )
+        .join('')}</div>
+      <button type="button" data-action="clear-learned" class="subtle">Reset learned vocabulary</button>`
+    : '<p>Sotto will automatically learn names, jargon, and edits as you dictate and correct transcripts in History.</p>';
+}
+function voiceLearningSection() {
+  const s = data.settings;
+  return `<h3>Voice adaptation</h3>
+    ${ui.field('Learn how I talk', ui.toggle('Adapt locally to your vocabulary, phrasing, and edits', s.adapt_voice, 'adapt_voice'))}
+    <form id="voice-style">
+      <textarea name="style_notes" rows="2" maxlength="300" aria-label="Personal style and vocabulary" placeholder="Optional: names, project terms, or style hints (e.g. Sotto, Tauri, casual contractions)…">${escapeText(s.style_notes || '')}</textarea>
+      <button>Save style notes</button>
+    </form>
+    <h3>Learned from your dictations</h3>
+    <div id="learned-section">${learnedSectionHtml()}</div>`;
 }
 function content(page: Page) {
   const s = data.settings;
@@ -157,11 +213,14 @@ function content(page: Page) {
         ui.field('History', ui.toggle('Keep audio for replay and re-transcription', s.keep_audio))
       );
     case 'Dictionary':
-      return `<form><input name="phrase" placeholder="Spoken phrase" aria-label="Spoken phrase" maxlength="128" required>
-    <input name="replacement" aria-label="Replacement" placeholder="Replacement" maxlength="512" required>
-    <button class="primary">Save</button></form>
-    <ul>${data.words.map(([phrase, text], i) => `<li data-index="${i}">${escapeText(phrase)} → ${escapeText(text)}${ui.iconButton('trash', 'Remove replacement', 'remove')}</li>`).join('')}</ul>
-    <p>Whole words and phrases match regardless of case. Use exact capitalization for names like iOS or API. Save a phrase again to update it.</p>`;
+      return (
+        `<form id="replace-form"><input name="phrase" placeholder="Spoken phrase" aria-label="Spoken phrase" maxlength="128" required>
+        <input name="replacement" aria-label="Replacement" placeholder="Replacement" maxlength="512" required>
+        <button class="primary">Save</button></form>
+        <ul>${data.words.map(([phrase, text], i) => `<li data-index="${i}">${escapeText(phrase)} → ${escapeText(text)}${ui.iconButton('trash', 'Remove replacement', 'remove')}</li>`).join('')}</ul>
+        <p>Whole words and phrases match regardless of case. Edit any entry in History to teach Sotto automatically.</p>` +
+        voiceLearningSection()
+      );
     case 'Settings':
       return (
         ui.field('Appearance', ui.segments('theme', ['Light', 'Dark'], s.theme, true)) +
@@ -194,29 +253,46 @@ function render() {
   pane.innerHTML = `<div class="heading"><h2>${active}</h2>${tools}</div>${content(active)}`;
   const key = pane.querySelector('kbd');
   if (key) key.textContent = capturing ? 'Press a shortcut…' : data.settings.shortcut;
-  pane
-    .querySelectorAll<HTMLButtonElement>('[data-action=play],[data-action=transcribe]')
-    .forEach((b) => {
-      const row = data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)];
-      b.disabled = !row[4];
+  pane.querySelectorAll<HTMLElement>('[data-entry]').forEach((row) => {
+    const entry = data.history[Number(row.dataset.entry)];
+    if (!entry) return;
+    row.dataset.id = String(entry[3]);
+    row.querySelectorAll<HTMLButtonElement>('[data-action=play],[data-action=transcribe]').forEach((b) => {
+      b.disabled = !entry[4];
       b.title = b.disabled
         ? 'No saved audio. Enable retention in Hotkeys & Audio.'
         : b.dataset.action === 'play'
           ? 'Replay'
           : 'Re-transcribe';
     });
-  pane.querySelectorAll<HTMLElement>('[data-entry]').forEach((row) => {
-    if (data.history[Number(row.dataset.entry)][2]) return;
-    row.querySelector('[data-action=copy]')?.remove();
-    const retry = row.querySelector<HTMLButtonElement>('[data-action=transcribe]');
-    if (retry) {
-      retry.classList.add('retry-clip');
-      retry.append(' Retry');
+    if (!entry[2]) {
+      row.querySelector('[data-action=copy]')?.remove();
+      row.querySelector('[data-action=edit]')?.remove();
+      const retry = row.querySelector<HTMLButtonElement>('[data-action=transcribe]');
+      if (retry) {
+        retry.classList.add('retry-clip');
+        retry.append(' Retry');
+      }
+      return;
+    }
+    if (editingId === entry[3]) {
+      const p = row.querySelector('p');
+      if (p) {
+        const form = document.createElement('form');
+        form.className = 'inline-edit';
+        form.dataset.editId = String(entry[3]);
+        form.innerHTML = `<textarea name="text" rows="2" aria-label="Correct transcript">${escapeText(entry[2])}</textarea>
+          <div class="inline-edit-actions"><button class="primary">Save &amp; learn</button><button type="button" data-action="cancel-edit">Cancel</button></div>`;
+        p.replaceWith(form);
+        const ta = form.querySelector('textarea')!;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
     }
   });
-  for (const name of ['folder', 'cli', 'idle'] as const) {
-    const input = pane.querySelector<HTMLInputElement>(`[name="${name}"]`);
-    if (input) input.value = String(data.settings[name]);
+  for (const name of ['folder', 'cli', 'idle', 'language'] as const) {
+    const input = pane.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+    if (input) input.value = String(data.settings[name] ?? '');
   }
   void refreshPermissions().catch(notify);
 }
@@ -242,9 +318,9 @@ async function save(change: Partial<Settings>) {
   data.settings = settings;
   render();
 }
-async function scan() {
-  catalog = await invoke<Catalog>('catalog');
-  render();
+async function scan(force = false) {
+  catalog = await invoke<Catalog>(force ? 'catalog' : 'cached_catalog');
+  if (active === 'Models' || active === 'Settings') render();
 }
 async function recorder(enabled: boolean) {
   await invoke('record_shortcut', { enabled });
@@ -282,6 +358,7 @@ async function click(b: HTMLButtonElement) {
   if (capturing && action !== 'record') await recorder(false);
   if (page) {
     active = page as Page;
+    editingId = null;
     pane.scrollTop = 0;
     render();
     return;
@@ -311,12 +388,22 @@ async function click(b: HTMLButtonElement) {
     case 'model':
       return save({ model: catalog.models[index].path });
     case 'scan':
-      return scan();
+      return scan(true);
     case 'record':
       return recorder(!capturing);
+    case 'edit': {
+      const id = Number(b.closest<HTMLElement>('[data-entry]')!.dataset.id);
+      editingId = editingId === id ? null : id;
+      render();
+      return;
+    }
+    case 'cancel-edit':
+      editingId = null;
+      render();
+      return;
     case 'play':
     case 'transcribe': {
-      const id = data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)][3];
+      const id = Number(b.closest<HTMLElement>('[data-entry]')!.dataset.id);
       if (action === 'play') return replay(id);
       return invoke('transcribe', { id });
     }
@@ -327,28 +414,53 @@ async function click(b: HTMLButtonElement) {
       try {
         const model = await invoke<string>('download', { name });
         await save({ model, cli: '' });
-        await scan();
+        await scan(true);
       } finally {
         progress = null;
         if (active === 'Models') render();
       }
       return;
     }
-    case 'copy':
-      await navigator.clipboard.writeText(
-        data.history[Number(b.closest<HTMLElement>('[data-entry]')!.dataset.entry)][2],
-      );
-      notify('Copied');
+    case 'copy': {
+      const id = Number(b.closest<HTMLElement>('[data-entry]')!.dataset.id);
+      const entry = data.history.find((row) => row[3] === id);
+      if (entry) {
+        await navigator.clipboard.writeText(entry[2]);
+        notify('Copied');
+      }
       break;
+    }
     case 'remove':
       await invoke('replace_word', { phrase: data.words[index][0], replacement: null });
       await refresh();
+      break;
+    case 'forget-term':
+      await invoke('remove_learned', { term: b.dataset.term! });
+      await refresh();
+      break;
+    case 'clear-learned':
+      await invoke('clear_learned');
+      await refresh();
+      notify('Learned vocabulary cleared');
       break;
   }
 }
 document.addEventListener('click', (e) => {
   const button = (e.target as Element).closest('button');
   if (button) void click(button).catch(notify);
+});
+pane.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+  const ta = (e.target as Element).closest<HTMLTextAreaElement>('.inline-edit textarea');
+  if (!ta) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    editingId = null;
+    render();
+  } else if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    ta.form?.requestSubmit();
+  }
 });
 pane.addEventListener('change', (e) => {
   const input = e.target as HTMLInputElement;
@@ -372,7 +484,9 @@ pane.addEventListener('change', (e) => {
         ? { restore_clipboard: !input.checked }
         : input.name === 'paste'
           ? { paste: input.checked }
-          : { keep_audio: input.checked },
+          : input.name === 'adapt_voice'
+            ? { adapt_voice: input.checked }
+            : { keep_audio: input.checked },
     ).catch((err) => {
       render();
       notify(err);
@@ -380,12 +494,45 @@ pane.addEventListener('change', (e) => {
 });
 pane.addEventListener('submit', (e) => {
   e.preventDefault();
-  const values = Object.fromEntries(new FormData(e.target as HTMLFormElement));
-  if ((e.target as HTMLFormElement).id === 'engine') {
-    const expand = (v: FormDataEntryValue) => String(v).trim();
-    void save({ folder: expand(values.folder), cli: expand(values.cli), idle: Number(values.idle) })
-      .then(scan)
+  const form = e.target as HTMLFormElement;
+  const values = Object.fromEntries(new FormData(form));
+  if (form.id === 'engine') {
+    const expand = (v: FormDataEntryValue) => String(v ?? '').trim();
+    const folderChanged = expand(values.folder) !== data.settings.folder;
+    void save({
+      folder: expand(values.folder),
+      cli: expand(values.cli),
+      idle: Number(values.idle),
+      language: expand(values.language),
+    })
+      .then(() => (folderChanged ? scan(true) : undefined))
       .then(() => notify('Engine settings saved'))
+      .catch(notify);
+    return;
+  }
+  if (form.id === 'voice-style') {
+    void save({ style_notes: String(values.style_notes ?? '').trim() })
+      .then(() => notify('Voice style notes saved'))
+      .catch(notify);
+    return;
+  }
+  if (form.classList.contains('inline-edit')) {
+    const id = Number(form.dataset.editId);
+    const text = String(values.text ?? '').trim();
+    void invoke<[string, string][]>('edit_history', { id, text })
+      .then(async (learned) => {
+        editingId = null;
+        await refresh();
+        if (learned.length) {
+          const summary = learned
+            .slice(0, 3)
+            .map(([a, b]) => `${a} → ${b}`)
+            .join(', ');
+          notify(`Saved · Learned ${summary}`);
+        } else {
+          notify('Transcript updated');
+        }
+      })
       .catch(notify);
     return;
   }
@@ -394,11 +541,18 @@ pane.addEventListener('submit', (e) => {
 async function start() {
   await listen('update-changed', () => void refreshUpdate().catch(notify));
   void refreshUpdate().catch(notify);
+  await listen('catalog-changed', () => void scan(false).catch(notify));
   await listen('history-changed', () => {
     void invoke<Snapshot>('snapshot')
       .then((next) => {
         data.history = next.history;
-        if (active === 'History') render();
+        data.words = next.words;
+        data.learned = next.learned;
+        if (active === 'History' && editingId === null) render();
+        else if (active === 'Dictionary') {
+          const learnedBox = pane.querySelector('#learned-section');
+          if (learnedBox) learnedBox.innerHTML = learnedSectionHtml();
+        }
       })
       .catch(notify);
   });
@@ -407,6 +561,7 @@ async function start() {
   await listen('settings-changed', () => void refresh().catch(notify));
   await listen<Page>('navigate', ({ payload }) => {
     active = payload;
+    editingId = null;
     pane.scrollTop = 0;
     render();
   });
@@ -438,7 +593,7 @@ async function start() {
   loginEnabled = await invoke<boolean>('login', { enabled: null }).catch(() => false);
   ready = await invoke<boolean>('tap_ready');
   await refresh();
-  void scan().catch(notify);
+  void scan(false).catch(notify);
   const pollDevices = async () => {
     if (active !== 'Hotkeys & Audio' || document.hidden) return;
     const next = await invoke<string[]>('microphones');

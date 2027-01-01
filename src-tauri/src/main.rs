@@ -2,6 +2,7 @@ mod audio;
 mod cleanup;
 mod engine;
 mod keys;
+mod learn;
 mod menu;
 mod models;
 mod panel;
@@ -12,7 +13,7 @@ mod store;
 mod updates;
 mod worker;
 use store::Store;
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 fn open_main(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("main") {
         window.unminimize()?;
@@ -53,6 +54,7 @@ fn main() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updates::Updates::default())
+        .manage(models::Cached::default())
         .invoke_handler(tauri::generate_handler![
             login,
             updates::available_update,
@@ -60,6 +62,9 @@ fn main() {
             store::snapshot,
             store::save_settings,
             store::replace_word,
+            store::edit_history,
+            store::remove_learned,
+            store::clear_learned,
             permissions::permissions,
             permissions::open_permission,
             runtime::clip,
@@ -68,6 +73,7 @@ fn main() {
             runtime::tap_ready,
             keys::record_shortcut,
             audio::microphones,
+            models::cached_catalog,
             models::catalog,
             models::download
         ])
@@ -81,23 +87,40 @@ fn main() {
             app.manage(Store::open(dir)?);
             let store = app.state::<Store>();
             let mut s = store.settings()?;
-            let catalog = models::scan(&store.models(), &s.folder);
-            if s.cli.is_empty() && (s.model.is_empty() || !std::path::Path::new(&s.model).exists())
-            {
-                s.model = catalog
-                    .models
-                    .iter()
-                    .find(|m| m.backend != "External CLI")
-                    .map(|m| m.path.clone())
-                    .unwrap_or_default();
+            let shortcut = keys::describe(&s.binding);
+            if s.shortcut != shortcut {
+                s.shortcut = shortcut;
+                store.save(&s)?;
             }
-            s.shortcut = keys::describe(&s.binding);
-            store.save(&s)?;
-            app.manage(menu::Available(std::sync::Mutex::new(catalog.models)));
+            app.manage(menu::Available(std::sync::Mutex::new(Vec::new())));
             menu::install(app.handle())?;
+            // Start the inference worker and warm the configured model immediately
+            // without waiting on the 22-directory disk scan.
             runtime::start(app.handle(), &s);
             updates::start(app.handle());
             panel::prepare(objc2::MainThreadMarker::new().unwrap());
+            let bg = app.handle().clone();
+            let models_dir = store.models();
+            let custom_folder = s.folder.clone();
+            let gen = models::next_scan_gen();
+            std::thread::spawn(move || {
+                let catalog = models::scan(&models_dir, &custom_folder);
+                if !models::commit_scan(&bg, gen, catalog.clone()) {
+                    return;
+                }
+                let store = bg.state::<Store>();
+                if let Some(best) = catalog
+                    .models
+                    .iter()
+                    .find(|m| m.backend != "External CLI")
+                {
+                    if store.set_default_model_if_missing(&best.path).unwrap_or(false) {
+                        let _ = runtime::send(&bg, runtime::Action::Warm);
+                        let _ = bg.emit("settings-changed", ());
+                    }
+                }
+                let _ = bg.emit("catalog-changed", ());
+            });
             if !std::env::args().any(|a| a == "--background") {
                 open_main(app.handle())?;
             }

@@ -5,7 +5,10 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,11 +21,26 @@ pub struct Model {
     pub backend: &'static str,
     pub bytes: u64,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Catalog {
     pub models: Vec<Model>,
     pub engines: Vec<String>,
     pub downloads: Vec<(&'static str, u64)>,
+}
+#[derive(Default)]
+pub struct Cached(pub Mutex<Option<Catalog>>);
+static SCAN_GEN: AtomicU64 = AtomicU64::new(0);
+pub fn next_scan_gen() -> u64 {
+    SCAN_GEN.fetch_add(1, Ordering::AcqRel) + 1
+}
+pub fn commit_scan(app: &AppHandle, gen: u64, c: Catalog) -> bool {
+    if SCAN_GEN.load(Ordering::Acquire) != gen {
+        return false;
+    }
+    *app.state::<Cached>().0.lock().unwrap() = Some(c.clone());
+    *app.state::<crate::menu::Available>().0.lock().unwrap() = c.models;
+    crate::menu::refresh(app);
+    true
 }
 const DOWNLOADS: [(&str, u64, &str); 3] = [
     (
@@ -180,11 +198,22 @@ pub fn scan(dir: &Path, custom: &str) -> Catalog {
     }
 }
 #[tauri::command]
+pub async fn cached_catalog(app: AppHandle) -> Result<Catalog, String> {
+    if let Some(cached) = app.state::<Cached>().0.lock().unwrap().clone() {
+        return Ok(cached);
+    }
+    catalog(app).await
+}
+#[tauri::command]
 pub async fn catalog(app: AppHandle) -> Result<Catalog, String> {
+    let gen = next_scan_gen();
     let s = app.state::<Store>();
-    let c = scan(&s.models(), &s.settings()?.folder);
-    *app.state::<crate::menu::Available>().0.lock().unwrap() = c.models.clone();
-    crate::menu::refresh(&app);
+    let models_dir = s.models();
+    let folder = s.settings()?.folder;
+    let c = tauri::async_runtime::spawn_blocking(move || scan(&models_dir, &folder))
+        .await
+        .map_err(|e| e.to_string())?;
+    commit_scan(&app, gen, c.clone());
     Ok(c)
 }
 static DOWNLOADING: AtomicBool = AtomicBool::new(false);

@@ -171,7 +171,7 @@ mod tests {
             let pcm = crate::engine::decode(&wav).unwrap();
             crate::engine::load(&model, "")
                 .unwrap()
-                .transcribe(&pcm)
+                .transcribe(&pcm, &crate::engine::Options::default())
                 .unwrap()
         } else {
             "Sotto — local dictation ✓".into()

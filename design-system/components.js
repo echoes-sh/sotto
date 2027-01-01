@@ -14,6 +14,7 @@ const paths = {
   moon: 'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z',
   mic: 'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1m-7 8v3',
   copy: 'M10 9h9q2 0 2 2v8q0 2-2 2h-9q-2 0-2-2v-8q0-2 2-2ZM15 6V5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2',
+  edit: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
   trash: 'M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14m-9 4v6m4-6v6',
   check: 'm5 12 4 4L19 6',
   play: 'M7 4v16l13-8Z',
@@ -84,7 +85,7 @@ function historyRows(count = 3, rows = entries) {
     .map(
       ([time, duration, phrase], i) =>
         `<div class="history-row" data-entry="${i}"><div><small>${time} · ${duration}</small><p>${phrase}</p></div>
-    <div class="actions">${iconButton('copy', 'Copy transcript')}${iconButton('play', 'Replay preview')}${iconButton('retry', 'Re-transcribe', 'transcribe')}</div></div>`,
+    <div class="actions">${iconButton('edit', 'Edit & learn')}${iconButton('copy', 'Copy transcript')}${iconButton('play', 'Replay preview')}${iconButton('retry', 'Re-transcribe', 'transcribe')}</div></div>`,
     )
     .join('');
 }
